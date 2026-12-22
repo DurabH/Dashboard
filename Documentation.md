@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Confirm `supabase/migrations/0003_petty_cash.sql` has been run in Supabase, then build the next operational module (recommended next: `maintenance`, then `store`, `dispatch`, `finance`, `technical`).
+**Next task:** See Section 17 for current status. Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test both Maintenance work logs and bills with made-up data.
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -120,6 +120,7 @@ Required rules `[Confirmed]`:
 - One bill header with child line items (avoiding blank continuation-row bugs).
 - Statuses: `Paid`, `Pending`, `Partially Paid`, `Cancelled`.
 - Daily, monthly, and trade totals are calculated on the server.
+`[Confirmed]` Completed free-of-cost maintenance work (for example, fixing a pipe or chair) is recorded separately from cash-purchase bills and does not require bill number, supplier, or cost fields. The initial work log is completed work only, with date, trade, work details, optional location, optional worker/attendant names, and optional remarks. Operational employees remain read-only until self-entry is enabled in Phase 3.
 `[Proposed]`: Derive `Paid` and `Partially Paid` from payment entries; keep cancellation as a separate action.
 `[Open]`: Complaint tracking, work assignment steps, approvals.
 
@@ -288,9 +289,17 @@ Still open (to confirm when reaching the relevant step):
   - `src/modules/management/lists/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/ControlledListsManager.tsx`) and `/lists` route (`src/app/(dashboard)/lists/page.tsx`) linked in `AppShell.tsx`.
   - Management can add and deactivate/reactivate `departments`, `cost_centers` (optionally linked to a department), `locations`, and `vendors` under RLS with audit logging and search-bar filtering.
 - **Phase 2 — Petty Cash & Refreshments Module (`typecheck`, `lint`, `build` passed):**
-  - Migration `supabase/migrations/0003_petty_cash.sql` **owner to run in Supabase SQL Editor** (`petty_cash_entries`, `petty_cash_movements`, sequential `PC-YYYY-NNNN` refs, `numeric(14,2)` money columns, no `DELETE` grants, RLS restricting read to management/Khalil and write to developer or enabled self-entry).
+  - Migration `supabase/migrations/0003_petty_cash.sql` **confirmed applied in Supabase** (`petty_cash_entries`, `petty_cash_movements`, sequential `PC-YYYY-NNNN` refs, `numeric(14,2)` money columns, no `DELETE` grants, RLS restricting read to management/Khalil and write to developer or enabled self-entry).
   - `src/modules/petty-cash/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/PettyCashView.tsx`) wired into `/petty-cash` (`src/app/(dashboard)/[module]/page.tsx`). Tracks explicit `Given / To / Returned`, separates unbilled/pending from settled/handed-to-finance/cancelled items, calculates exact balances on the server, and supports date-preset & search filtering.
+- **Phase 2 — Maintenance Cash Purchases (`typecheck`, `lint`, `build` passed):**
+  - Migration `supabase/migrations/0004_maintenance.sql` **applied in Supabase (owner confirmed)**. It creates bill headers and required child items, uses exact numeric values, calculates line amounts in PostgreSQL, limits bill creation to an authorized atomic RPC, and applies RLS with no business-record `DELETE` grants.
+  - `src/modules/maintenance/` is wired into `/maintenance`. It captures the documented bill and line-item fields, separates repair consumables, third-party purchases, and asset purchases, and calculates daily, monthly, and entered category/trade totals on the server. Bill-item quantity fields start blank and require an explicit entry.
+  - Payment status is currently entered/updated directly from the confirmed statuses; the proposed payment-entry ledger was not added because its fields are not confirmed. Item categories are free text; no trade list was invented.
+  - A separate completed-work log is implemented for no-bill work. It records date, trade, work details, optional location, optional worker/attendant names, and remarks, with no supplier, bill, or cost fields. Employee write access remains read-only until Phase 3.
+  - Migration `supabase/migrations/0005_maintenance_work_logs.sql` is written but **not yet run in Supabase**; it creates the work-log table and RLS policies.
+  - Complaint tracking and work assignments remain open and are not implemented.
+  - The owner confirms the local dashboard is running. Maintenance has not yet been smoke-tested in the live app during this session.
 - **Remaining (see Section 16 for phase scope):**
-  - Owner: Run `supabase/migrations/0003_petty_cash.sql` in a new Supabase SQL Editor tab.
-  - Build the remaining 5 operational modules (`maintenance`, `store`, `dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
+  - Owner: Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test the work log and bill forms with made-up data.
+  - Confirm the open Maintenance complaint-tracking and work-assignment requirements; build the other operational modules (`store`, `dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
   - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.
