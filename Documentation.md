@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Begin building the 6 operational modules one at a time (e.g. `petty-cash`, `maintenance`, `store`, `dispatch`, `finance`, or `technical`).
+**Next task:** See Section 17 for current status. Confirm `supabase/migrations/0003_petty_cash.sql` has been run in Supabase, then build the next operational module (recommended next: `maintenance`, then `store`, `dispatch`, `finance`, `technical`).
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -284,9 +284,13 @@ Still open (to confirm when reaching the relevant step):
   - Owner `developer` account created in Supabase Auth and linked as `active` in `public.profiles`.
   - Server/auth layer: `src/server/supabase/` (`client.ts`, `server.ts`, `admin.ts`), `src/server/auth/guards.ts`, `src/server/audit/log.ts`, `src/proxy.ts` (Next.js 16 session refresh + `/login` redirect).
   - Staff module & live wiring: `src/modules/management/staff/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/StaffManager.tsx`), `src/shared/components/DashboardContext.tsx` (replaced temporary `RolePreviewContext.tsx`), and live auth wired into `/login`, `/`, `/employees`, and `/[module]`.
-- **Phase 2 (Started) — Shared Controlled Lists (`typecheck`, `lint`, `build` passed):**
+- **Phase 2 — Shared Controlled Lists (`typecheck`, `lint`, `build` passed):**
   - `src/modules/management/lists/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/ControlledListsManager.tsx`) and `/lists` route (`src/app/(dashboard)/lists/page.tsx`) linked in `AppShell.tsx`.
   - Management can add and deactivate/reactivate `departments`, `cost_centers` (optionally linked to a department), `locations`, and `vendors` under RLS with audit logging and search-bar filtering.
+- **Phase 2 — Petty Cash & Refreshments Module (`typecheck`, `lint`, `build` passed):**
+  - Migration `supabase/migrations/0003_petty_cash.sql` **owner to run in Supabase SQL Editor** (`petty_cash_entries`, `petty_cash_movements`, sequential `PC-YYYY-NNNN` refs, `numeric(14,2)` money columns, no `DELETE` grants, RLS restricting read to management/Khalil and write to developer or enabled self-entry).
+  - `src/modules/petty-cash/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/PettyCashView.tsx`) wired into `/petty-cash` (`src/app/(dashboard)/[module]/page.tsx`). Tracks explicit `Given / To / Returned`, separates unbilled/pending from settled/handed-to-finance/cancelled items, calculates exact balances on the server, and supports date-preset & search filtering.
 - **Remaining (see Section 16 for phase scope):**
-  - Build the 6 operational modules one at a time (plus owner data entry and Manager/DM filtered exports).
+  - Owner: Run `supabase/migrations/0003_petty_cash.sql` in a new Supabase SQL Editor tab.
+  - Build the remaining 5 operational modules (`maintenance`, `store`, `dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
   - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.
