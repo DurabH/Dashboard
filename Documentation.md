@@ -1,0 +1,292 @@
+# Administration Department Dashboard: Project Documentation
+Riphah International University, Pakistan. Version 0.3, 22 December 2026.
+
+This is the single source of truth for the project. Labels used:
+- `[Confirmed]`: stated by the project owner.
+- `[Proposed]`: a recommendation that needs the owner's approval.
+- `[Open]`: not yet known. Do not guess.
+
+A section or heading label applies to everything under it unless a line says otherwise.
+
+## 1. Instructions for AI Coding Agents
+Read this whole file before doing anything.
+1. Core requirements and owner approval to build the basic foundation are complete. Follow Section 16 in small steps, and do not invent unconfirmed module fields or extra approval flows.
+2. Do not create extra documentation files (no multi-doc dumps or `docs/` sprawl). Keep everything in this single file unless the owner explicitly instructs otherwise.
+3. Do not invent requirements, fields, roles, or approval steps. Ask.
+4. Do not change the approved architecture, database design, or folder structure without approval. Record approved changes in this file.
+5. Design each module around the employee's real work. Never use one generic "task with title and description" table for everything.
+6. Existing Excel files show how records are kept today, not the complete process. Do not copy them into web forms.
+7. Work in small steps. Before each step, say which files you will create or change.
+8. Answer or do what was asked. No large unrequested features or proposals.
+9. When the owner corrects something, the correction replaces the old information.
+10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
+11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
+
+**Next task:** See Section 17 for current status. Begin building the 6 operational modules one at a time (e.g. `petty-cash`, `maintenance`, `store`, `dispatch`, `finance`, or `technical`).
+
+## 2. Purpose and Scope [Confirmed]
+One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
+
+Goals:
+- Make daily work and record keeping easier.
+- Give managers a clear view of completed, pending, and delayed work.
+- Make old records easy to find (at least two years, subject to university policy).
+- Keep the system expandable.
+
+Outside the scope:
+- SAP remains a separate external system. Store SAP reference numbers only. No direct SAP integration is assumed.
+- Cross-department workload comparison / inference is **not** part of the current dashboard. That belongs to the future room-booking phase when other departments (such as Coordination) request slots from the Deputy Manager's booking queue.
+- This is not a payroll system and not a generic task manager.
+
+## 3. People and Access
+| Person | Role in the System | Access |
+| :--- | :--- | :--- |
+| Project owner | Developer and administrator | Full overall authority across the entire system `[Confirmed]` |
+| Manager | Management | Same access as Deputy Manager: views all employees' modules/data, downloads filtered per-employee exports, adds new employees `[Confirmed]` |
+| Deputy Manager | Management, main user of oversight reports | Same access as Manager: views all employees' modules/data, downloads filtered per-employee exports, adds new employees `[Confirmed]` |
+| Six operational employees | Staff (Section 4) | Read-only view of their own module's dashboard/records from the start; write access added later with self-entry `[Confirmed]` |
+
+- `[Confirmed]` Manager and Deputy Manager share the same access. Both can view everyone's work, export separate per-employee data, and add a new employee to the dashboard.
+- `[Confirmed]` Account deletion by management requires **dual approval**: neither Manager nor Deputy Manager can delete an employee alone; both must approve the deletion on the dashboard.
+- `[Confirmed]` The `developer` (Project Owner) profile is permanently protected and cannot be deleted, deactivated, or demoted.
+- `[Confirmed]` The owner enters data first. Employees can still log in and **view** their own module's dashboard and records (read-only) before self-entry is enabled.
+- `[Confirmed]` Employees only see their own module's dashboard. If an item links to another employee's module, do not expose that module's data—display a message directing the user to go to that employee.
+- `[Confirmed]` Sensitive records (salaries, visiting payments, restricted files) are visible only to the administrator and authorised managers.
+- `[Proposed]` Deactivate/archive accounts instead of hard-deleting historical records to preserve audit attribution.
+- `[Proposed]` Attendants and workers are records in a list, not system users, unless decided otherwise.
+
+## 4. Employee Modules
+Each module has its own records, statuses, and screens.
+
+### 4.1 Shakeel Ahmed: Store Officer
+Workflow `[Confirmed]`:
+1. A faculty member, employee, or department requests an item.
+2. He checks store availability.
+3. If available, he issues it.
+4. If not, he starts purchasing: checks the department's budget and sends details to Finance and Procurement for approval.
+5. Goods are received, added to inventory, and issued to the department.
+6. He keeps records in SAP and Excel.
+
+Current records (`Daily SAP Processing.xlsx`):
+- PR: demand received date, department, cost center, GL, items, amount, PR number, date sent back to Procurement, remarks.
+- GRN: invoice received date, department, GRN type, items, GRN number, amount, PO number, date sent back to Procurement, remarks.
+
+Design notes `[Proposed]`: One PR can have many item lines; allow partial deliveries; link request, PR, PO, GRN, stock, and issue.
+`[Open]`: Approval stages, stock transaction rules, meaning of "reconciled", which values come from SAP.
+
+### 4.2 Abdul Rehman: Dispatch Assistant
+Work `[Confirmed]`: Records outgoing and incoming letters and parcels, tracking numbers, sender, recipient, department, destination, receiver, and delivery details.
+
+Current records:
+- Outgoing: tracking number, date, to, city, from, subject, department, received by, delivery date, payments; plus a department summary.
+- Incoming: tracking number, date, from, to, department, subject, signature.
+
+Design notes `[Proposed]`: Incoming and outgoing are separate workflows; tracking numbers are not unique and may be absent (hand delivery); record the delivery method.
+`[Open]`: Courier payments, delivery statuses, proof of delivery.
+
+### 4.3 Adnan Majeed: FICO, Direct Invoices, Utilities, and Salaries
+Work `[Confirmed]`: Direct invoices, FICO and SAP references, utility bills, salaries. He also receives cash and vendor handoffs from Khalil.
+
+Current FICO records: month, type, detail, supplier or payee, invoice received date, sent to department, department sent to Audit/FMSD, cost center, department, document number, amount, sent to Audit, sent to Finance, payment date. Types include visiting salaries, utilities, exam costs, and travel.
+
+Design notes `[Proposed]`: Store currency separately from amount (some entries are in US dollars); restrict salary and payee details; record processing status and only the salary data management really needs.
+`[Open]`: Salary workflow and required fields, utility bill workflow, who marks an item paid and on what evidence, related cash-flow duties.
+
+### 4.4 Khalil Ahmed: Petty Cash and Refreshments
+Work `[Confirmed]`: Receives internal requests, issues petty cash, arranges refreshments, coordinates workers, hands cash and vendor records to Adnan. Completed or billed items must be kept apart from unbilled or pending ones, with explicit `Given`, `To`, and `Returned` tracking.
+
+Design notes `[Proposed]`: Record every cash movement separately. An advance is settled when cash given equals approved bills plus cash returned; show any shortage or excess.
+`[Confirmed]`: There is no existing register layout for Khalil; design a clean, purpose-built Petty Cash structure suited to his workflow. Extra formal approval gates are not required unless explicitly requested.
+`[Open]`: Limits, partial returns, and lost-receipt handling rules (defaults can be proposed when building the module).
+
+### 4.5 Farooq ur Rasheed: Technical and Auditorium Supervisor
+Work `[Confirmed]`: CCTV, projectors, remotes, sound systems, fiber, other equipment, electrical repair attempts, event support, budget requests when needed.
+
+Current records: date, work category, work performed, work type, status, priority, event name, location, remarks.
+
+Design notes `[Proposed]`: Clear open and done statuses, priority rules, equipment list, link to room bookings and events later.
+`[Open]`: Complaint intake, equipment inventory, repair history, budget approval.
+
+### 4.6 Ehsan ul Haq Qureshi: Maintenance and Cash Purchase Supervisor
+Work `[Confirmed]`:
+- Carpentry, plumbing, civil and masonry, electrical, and other trades, including facility problems such as paint, lights, coolers, air conditioners, and pumps.
+- Assigns and coordinates attendants and workers (for example Zubair, Ammar Sultan, Ansar Mehmood).
+- Requests petty cash through Khalil.
+- Keeps repair consumables separate from third-party and asset purchases.
+
+Current records (`Routine_Maintenance_Cash_Purchase_Summary.xlsx`): bill date, bill number, supplier, description, category, location, quantity, unit, rate, amount, tax or other charges, total, payment mode, purchased by, remarks.
+
+Required rules `[Confirmed]`:
+- One bill header with child line items (avoiding blank continuation-row bugs).
+- Statuses: `Paid`, `Pending`, `Partially Paid`, `Cancelled`.
+- Daily, monthly, and trade totals are calculated on the server.
+`[Proposed]`: Derive `Paid` and `Partially Paid` from payment entries; keep cancellation as a separate action.
+`[Open]`: Complaint tracking, work assignment steps, approvals.
+
+## 5. How Modules Connect
+- Money chain: Ehsan (need and purchase) -> Khalil (cash given and returned) -> Adnan (invoice, FICO, and SAP reference).
+- Purchase chain: department request -> Shakeel (stock check, PR) -> Finance and Procurement -> GRN -> issue.
+- `[Proposed]` One real expense is one record with linked events. It must never be counted twice in totals.
+- `[Confirmed]` When viewing their own module, operational employees do not see other employees' module data; any cross-module link shows a message directing them to go to the relevant employee.
+- Shared lists for all modules: staff, departments, cost centers, vendors, locations, attachments, audit history.
+
+## 6. Management Dashboard
+`[Confirmed]` requirements (within the Administration Department):
+- Department overview; employee activity and workload; completed, pending, in-progress, and overdue work.
+- Daily, weekly, and monthly summaries, trends, and category breakdowns.
+- Per-employee reports.
+- Search and filters by date (including presets like Today, Yesterday, Last Month, and custom ranges), employee, department, module, status, and reference number.
+- Attachments and exports, including separate per-employee filtered downloads for Manager and Deputy Manager `[Confirmed]`.
+
+Performance must not be judged by task counts alone. Consider work type, complexity, time taken, volume, and pending work. Indicators for each employee are `[Open]`.
+
+`[Proposed]`:
+- Four KPI cards: spend this month, pending items, work completed, overdue items.
+- Do not rank staff with different jobs against each other.
+- Label which date each money report uses (bill, payment, or SAP posting) and show "data entered up to".
+
+UI direction `[Confirmed]`:
+Clean SaaS-style admin interface: left sidebar; top bar with title, search, date filter, main action, and profile; neutral background; restrained university colors; four KPI cards; a trend chart and a breakdown chart; clean tables. Mobile responsive and accessible. No heavy animation or map libraries.
+
+## 7. Future Features [Confirmed as future]
+### Employee self-entry
+`[Confirmed]`: Operational employees have read-only access to their own module's dashboard from the start; self-entry adds write access later.
+`[Proposed]`: Store "performed by" and "entered by" separately from the start; staff see only their own section; corrections keep history; pilot with one employee.
+
+### Room booking calendar (where cross-department slot requests live)
+- `[Confirmed]` Separate from the Deputy Manager's personal calendar. Coordination checks availability; the Deputy Manager has an approval queue.
+- `[Proposed]` First come, first served (FCFS) baseline, with manager override and a written reason. Approved bookings can never overlap. Pending requests show as tentative. Shortest-job-first (SJF) scheduling is not recommended. Minimal error logging.
+
+### Others, not committed
+Excel import, document text extraction, automated reports, notifications, advanced analytics, new modules.
+
+## 8. Technology
+Preferred, to be checked during architecture `[Proposed]`:
+- Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui.
+- Supabase: PostgreSQL, Auth, Row Level Security.
+- Recharts, React Hook Form, Zod, TanStack Table.
+- Later if needed: ExcelJS or SheetJS, PDF.js, Tesseract OCR.
+
+Architecture `[Confirmed preference]`: One modular monolithic application, no microservices.
+Document storage: Originals in Google Drive (about 100 GB on a university-provided account) behind a storage adapter, with file IDs and details in the database. University permission, ownership, and account type are `[Open]`. A university Shared Drive is preferred `[Proposed]`.
+
+## 9. Code Structure and Quality
+`[Confirmed]`: Files and folders must be clean, clearly separated, and understandable to any future programmer. One repository.
+
+`[Proposed]` structure:
+```text
+admin-dashboard/
+├── documentation.md
+├── README.md
+├── .env.example            # variable names only
+├── .gitignore
+├── public/
+├── supabase/
+│   ├── migrations/         # ordered database changes
+│   └── seed.sql            # made-up data only
+├── src/
+│   ├── app/                # routes and pages only
+│   │   ├── (auth)/
+│   │   └── (dashboard)/
+│   ├── modules/
+│   │   ├── store/
+│   │   ├── dispatch/
+│   │   ├── finance/
+│   │   ├── petty-cash/
+│   │   ├── technical/
+│   │   ├── maintenance/
+│   │   ├── management/     # dashboard and reports
+│   │   └── booking/        # future
+│   ├── shared/
+│   │   ├── components/
+│   │   ├── lib/
+│   │   └── types/
+│   └── server/             # auth, permissions, database, storage, audit
+└── tests/
+```
+
+Inside a module, as needed: `components/`, `actions.ts` (writes), `queries.ts` (reads), `schema.ts` (validation), `types.ts`.
+
+Rules `[Proposed]`:
+- Modules are named after the work, not the person, because staff change.
+- Pages stay thin. Business rules live in modules.
+- One clear purpose per file. No `final2` or `new-copy` files.
+- Folders and files in `kebab-case`; components in `PascalCase` inside the code.
+- A module does not reach into another module's internals.
+- Create folders only when they are needed.
+- Test permissions and money calculations.
+
+## 10. Data Rules [Proposed]
+- Money as exact decimals with a currency. Never floating point.
+- Dates stored as real dates, shown as `DD-MMM-YYYY`, using Pakistan time.
+- Controlled lists for departments, cost centers, categories, and statuses.
+- No hard deletion of business records. Cancel or void with a reason.
+- Every important change records who, when, old value, and new value.
+- Every record has a creator and a last-updated time.
+
+## 11. Security [Confirmed requirements]
+- Login, logout, password reset, email verification, individual accounts, simple onboarding.
+- Role-based access, enforced on the server and by Row Level Security. Hiding a button is not security.
+- No secrets or service-role key in frontend code. `.env*` is ignored by Git, except `.env.example`.
+- Input validation, rate limiting, secure uploads, private documents, security headers, audit logs.
+- `[Proposed]` Normal requests use the signed-in user's identity so that Row Level Security applies. The service-role key is only for limited administrative tasks.
+- `[Proposed]` Documents are served through the backend after a permission check, never through public links.
+
+## 12. Quality Requirements [Confirmed]
+Loading, skeleton, and empty states; clear errors; form validation; custom 404; Privacy Policy and Terms pages; analytics, error tracking, and monitoring without sensitive data; pagination; indexes; no N+1 queries; sensible caching; lazy loading; optimistic updates only with error recovery. Private pages are not indexed by search engines.
+
+## 13. Backup and Ownership [Confirmed]
+- Records belong to the university and must be transferable to an authorised person.
+- Export by employee, date range, and report; complete archive packages.
+- Backups cover both the database and the documents. Restore must be tested.
+- A deployment rollback plan is required.
+- Free tiers are acceptable for development, not automatically for production.
+
+## 14. Development Environment [Confirmed]
+- **OS & Hardware:** Windows, PowerShell, 8 GB DDR3 RAM, HDD, no dedicated GPU. Prefer free and lightweight tools; let only one coding agent edit at a time.
+- **Primary Editor:** Antigravity IDE (continuing from initial CLI setup).
+- **Node / npm Note:** Node `v26.15.0` and npm `11.21.3` are installed (`R:\nodejs\`). PowerShell blocks `npm.ps1`, so run `npm.cmd` / `npx.cmd` instead (`npm.cmd run dev`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`).
+- **Git & GitHub:** Git `2.56.1` is installed (`C:\Program Files\Git\cmd\git.exe`). Remote Private repository: `https://github.com/DurabH/Dashboard.git` using **SHA-256** object format (`git init --object-format=sha256` required when initializing locally). Do not commit or push unless the owner explicitly asks, and never commit `.env.local`.
+- `[Proposed]`: Use the hosted Supabase free-tier development database instead of running the Supabase stack locally.
+
+## 15. Open Questions
+Answered / resolved so far:
+- **Q1 & Q4 (Detailed workflows & approvals):** Extra formal approval workflows are not required inside modules `[Confirmed]`; only employee deletion requires dual Manager + Deputy Manager approval `[Confirmed]`.
+- **Q2 (Khalil's register):** No existing register layout; build a clean structure suited to his workflow `[Confirmed]`.
+- **Q5 (Manager vs. Deputy Manager access):** Same access for both (view all, filtered per-employee exports, add employees, dual-approval delete) `[Confirmed]`.
+- **Q6 (Administrator permissions):** Full overall authority as developer and administrator `[Confirmed]`.
+- **Q8 (Where to start):** Start with the basic foundation so the system works in flow `[Confirmed]`.
+
+Still open (to confirm when reaching the relevant step):
+1. What are the exact fields/steps needed for salary and utility records when building Finance? (Q3)
+2. Which KPI numbers do managers want to see first on the overview? (Q7)
+3. Will old Excel data be imported, or will records start from a cut-off date? (Q9)
+4. What hosting, Google Drive storage, and retention rules does the university require? (Q10)
+5. Which system is the official record when this dashboard and SAP or Excel disagree? (Q11)
+
+## 16. Order of Work
+1. `[Confirmed]` Skip formal senior-management design/diagram review deliverables; the agent handles technical and UI design directly in small, verifiable steps.
+2. Build in phases `[Confirmed]`:
+   - Phase 1: Basic foundation (project setup, clean SaaS app shell, navigation, login/roles/Supabase connection, shared lists, employee management with add + Manager/DM dual-approval delete).
+   - Phase 2: Owner data entry, per-employee read-only dashboard views, Manager/DM oversight + filtered exports (`Today`, `Yesterday`, `Last Month`, etc.), and one operational module at a time.
+   - Phase 3: Employee self-entry (write access).
+   - Phase 4: Room booking calendar.
+
+## 17. Current Build Status (Phase 1 Complete — Live in Supabase)
+- **Step 1 — App Shell (`typecheck`, `lint`, `build` passed):**
+  - Configs: `package.json`, `tsconfig.json`, `next.config.ts`, `postcss.config.mjs`, `eslint.config.mjs`, `.gitignore`, `.env.example`, `README.md`.
+  - Shared foundation: `src/shared/types/roles.ts` (roles, 6 module definitions, cross-module notices), `src/shared/lib/format.ts` (`DD-MMM-YYYY` PKT & date presets), `src/shared/components/AppShell.tsx`, `src/shared/components/ModulePlaceholder.tsx`.
+  - Static routes: `not-found.tsx`, `privacy/page.tsx`, `terms/page.tsx`.
+- **Step 2 — Auth, Database & Staff Management (`typecheck`, `lint`, `build` passed):**
+  - Supabase project `riphah-admin-dashboard` connected via git-ignored `.env.local` using new `sb_publishable_...` / `sb_secret_...` keys (auto-grant disabled; RLS auto-enabled).
+  - Migration `supabase/migrations/0001_foundation_auth_and_staff.sql` **applied**: `modules` (seeded), `profiles`, `deletion_requests`, `departments`, `cost_centers`, `locations`, `vendors`, `audit_logs`, security-definer helpers, explicit grants, RLS policies, and no `DELETE` grants.
+  - Migration `supabase/migrations/0002_protect_developer_profile.sql` **applied**: DB triggers blocking delete, deactivation, role demotion, and deletion requests for `developer` profiles (paired with checks in `actions.ts` and a `Protected` badge in `StaffManager.tsx`).
+  - Owner `developer` account created in Supabase Auth and linked as `active` in `public.profiles`.
+  - Server/auth layer: `src/server/supabase/` (`client.ts`, `server.ts`, `admin.ts`), `src/server/auth/guards.ts`, `src/server/audit/log.ts`, `src/proxy.ts` (Next.js 16 session refresh + `/login` redirect).
+  - Staff module & live wiring: `src/modules/management/staff/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/StaffManager.tsx`), `src/shared/components/DashboardContext.tsx` (replaced temporary `RolePreviewContext.tsx`), and live auth wired into `/login`, `/`, `/employees`, and `/[module]`.
+- **Phase 2 (Started) — Shared Controlled Lists (`typecheck`, `lint`, `build` passed):**
+  - `src/modules/management/lists/` (`schema.ts`, `queries.ts`, `actions.ts`, `components/ControlledListsManager.tsx`) and `/lists` route (`src/app/(dashboard)/lists/page.tsx`) linked in `AppShell.tsx`.
+  - Management can add and deactivate/reactivate `departments`, `cost_centers` (optionally linked to a department), `locations`, and `vendors` under RLS with audit logging and search-bar filtering.
+- **Remaining (see Section 16 for phase scope):**
+  - Build the 6 operational modules one at a time (plus owner data entry and Manager/DM filtered exports).
+  - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.
