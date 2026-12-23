@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test both Maintenance work logs and bills with made-up data.
+**Next task:** See Section 17 for current status. Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test Maintenance and Store with made-up data.
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -299,7 +299,13 @@ Still open (to confirm when reaching the relevant step):
   - Migration `supabase/migrations/0005_maintenance_work_logs.sql` is written but **not yet run in Supabase**; it creates the work-log table and RLS policies.
   - Complaint tracking and work assignments remain open and are not implemented.
   - The owner confirms the local dashboard is running. Maintenance has not yet been smoke-tested in the live app during this session.
+- **Phase 2 — Store & Inventory (`typecheck`, `lint`, `build` passed):**
+  - Migration `supabase/migrations/0006_store.sql` was run successfully in the Supabase SQL Editor. Live smoke testing is pending.
+  - `src/modules/store/` is wired into `/store`. It covers inventory items, item requests, purchase requisitions, GRNs, partial deliveries, and stock issues.
+  - Stock receipt and issue operations use security-definer PostgreSQL RPC functions; issue operations reject quantities above available stock.
+  - Formal approval stages were left for later implementation. Partial deliveries are represented by GRN status and separate received quantities.
 - **Remaining (see Section 16 for phase scope):**
   - Owner: Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test the work log and bill forms with made-up data.
-  - Confirm the open Maintenance complaint-tracking and work-assignment requirements; build the other operational modules (`store`, `dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
+  - Owner: Smoke-test Store inventory, request, PR, GRN, partial-delivery, and issue flows with made-up data.
+  - Confirm the open Maintenance complaint-tracking and work-assignment requirements and Store approval stages; build the other operational modules (`dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
   - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.
