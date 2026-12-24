@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { requireActiveProfile } from "@/server/auth/guards";
 import { ModulePlaceholder } from "@/shared/components/ModulePlaceholder";
 import { canViewAllModules, isModuleKey } from "@/shared/types/roles";
-import { getPettyCashData } from "@/modules/petty-cash/queries";
-import { PettyCashView } from "@/modules/petty-cash/components/PettyCashView";
+import { getRevolvingFundData } from "@/modules/petty-cash/revolving-fund-queries";
+import { RevolvingFundView } from "@/modules/petty-cash/components/RevolvingFundView";
 import { getMaintenanceData } from "@/modules/maintenance/queries";
 import { MaintenanceView } from "@/modules/maintenance/components/MaintenanceView";
 import { getStoreData } from "@/modules/store/queries";
@@ -32,8 +32,8 @@ export default async function ModulePage({
       return <ModulePlaceholder moduleKey={module} />;
     }
 
-    const data = await getPettyCashData();
-    return <PettyCashView data={data} />;
+    const fundData = await getRevolvingFundData();
+    return <RevolvingFundView data={fundData} />;
   }
 
   if (module === "maintenance") {

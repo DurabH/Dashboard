@@ -3,7 +3,11 @@ import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { getActiveProfile } from "@/server/auth/guards";
 import { canExportEmployeeReports, MODULE_DEFINITIONS, type ModuleKey } from "@/shared/types/roles";
-import { getPettyCashData } from "@/modules/petty-cash/queries";
+import { getRevolvingFundData } from "@/modules/petty-cash/revolving-fund-queries";
+import {
+  REVOLVING_FUND_EXPENSE_CATEGORIES,
+  REVOLVING_FUND_REPORT_STATUS_LABELS,
+} from "@/modules/petty-cash/revolving-fund-schema";
 import { getMaintenanceData } from "@/modules/maintenance/queries";
 import { getStoreData } from "@/modules/store/queries";
 
@@ -42,7 +46,11 @@ export async function GET(
   }
 
   const definition = MODULE_DEFINITIONS[moduleKey];
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pdf = new jsPDF({
+    orientation: moduleKey === "petty-cash" ? "landscape" : "portrait",
+    unit: "mm",
+    format: "a4",
+  });
   let startY = 49;
 
   pdf.setProperties({
@@ -64,7 +72,12 @@ export async function GET(
     pdfInstance.text(`Employee: ${definition.staffName}`, 14, 31);
     pdfInstance.text(`Date range: ${from} to ${to}`, 14, 37);
     pdfInstance.setDrawColor(203, 213, 225);
-    pdfInstance.line(14, 41, 196, 41);
+    pdfInstance.line(
+      14,
+      41,
+      pdfInstance.internal.pageSize.getWidth() - 14,
+      41
+    );
   };
 
   drawReportHeader(pdf);
@@ -104,23 +117,78 @@ export async function GET(
   };
 
   if (moduleKey === "petty-cash") {
-    const data = await getPettyCashData();
-    const rows = data.entries.filter(
-      (row) => row.entryDate >= from && row.entryDate <= to
+    const data = await getRevolvingFundData();
+    if (data.error) {
+      return NextResponse.json({ error: data.error }, { status: 500 });
+    }
+
+    const rows = data.reports
+      .filter((report) => report.status !== "cancelled")
+      .flatMap((report) =>
+        report.expenses
+          .filter((expense) => expense.expenseDate >= from && expense.expenseDate <= to)
+          .map((expense) => ({
+            reportReference: `${report.referenceNo}\n${REVOLVING_FUND_REPORT_STATUS_LABELS[report.status]}`,
+            expenseDate: expense.expenseDate,
+            category:
+              REVOLVING_FUND_EXPENSE_CATEGORIES.find(
+                (category) => category.value === expense.category
+              )?.label ?? expense.category,
+            description: expense.description,
+            vendorReference: [
+              expense.vendorName,
+              expense.receiptReference,
+            ].filter(Boolean).join("\n") || "-",
+            amount: expense.amount,
+          }))
+      )
+      .sort((a, b) => a.expenseDate.localeCompare(b.expenseDate));
+    const totalCents = rows.reduce(
+      (total, row) => total + Math.round(row.amount * 100),
+      0
     );
-    drawSection(`Petty Cash Records (${rows.length})`);
+
+    drawSection(`Khalil Petty Cash Expenses (${rows.length})`);
     autoTable(pdf, {
       ...tableTheme,
       startY,
-      head: [["Date", "Reference", "Recipient", "Purpose", "Given", "Status"]],
-      body: rows.map((row) => [
-        row.entryDate,
-        row.referenceNo,
-        row.recipientName,
-        row.purpose,
-        `${row.currency} ${row.amountGiven.toFixed(2)}`,
-        row.status,
-      ]),
+      head: [[
+        "Expense Date",
+        "Report Ref / Status",
+        "Category",
+        "Expense Details",
+        "Vendor / Receipt Reference",
+        "Amount (PKR)",
+      ]],
+      body: rows.length
+        ? rows.map((row) => [
+            row.expenseDate,
+            row.reportReference,
+            row.category,
+            row.description,
+            row.vendorReference,
+            `PKR ${row.amount.toFixed(2)}`,
+          ])
+        : [["-", "-", "-", "No petty cash entries in this date range.", "-", "-"]],
+      foot: [[
+        {
+          content: "Total Expenses",
+          colSpan: 5,
+          styles: { halign: "right", fontStyle: "bold" },
+        },
+        {
+          content: `PKR ${(totalCents / 100).toFixed(2)}`,
+          styles: { fontStyle: "bold" },
+        },
+      ]],
+      columnStyles: {
+        0: { cellWidth: 25 },
+        1: { cellWidth: 42 },
+        2: { cellWidth: 29 },
+        3: { cellWidth: 92 },
+        4: { cellWidth: 53 },
+        5: { cellWidth: 28, halign: "right" },
+      },
     });
     startY = (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
       ? (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable!.finalY + 10

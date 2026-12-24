@@ -153,15 +153,15 @@ export function PettyCashView({ data }: { data: PettyCashPageData }) {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-slate-900">
-              Petty Cash &amp; Refreshments
+              Other Petty Cash Entries
             </h2>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
               Assigned to: Khalil Ahmed
             </span>
           </div>
           <p className="max-w-2xl text-xs text-slate-600">
-            Explicit <strong>Given / To / Returned</strong> tracking. Unbilled
-            and pending entries remain separated from settled and billed records.
+            One-off cash advances and historical entries are kept separate
+            from Khalil&apos;s revolving refreshments fund above.
           </p>
         </div>
 
@@ -526,7 +526,7 @@ export function PettyCashView({ data }: { data: PettyCashPageData }) {
                               <button
                                 type="button"
                                 disabled={isPending}
-                                title="Mark handed to Finance (Adnan)"
+                                title="Mark submitted to the Finance Department"
                                 onClick={() => handleHandoff(entry)}
                                 className="rounded border border-sky-200 p-1.5 text-sky-800 hover:bg-sky-50"
                               >
@@ -559,8 +559,8 @@ export function PettyCashView({ data }: { data: PettyCashPageData }) {
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#0F2942]" />
         <p>
           {isEmployee
-            ? `${getCrossModuleNotice("finance")} ${getCrossModuleNotice("maintenance")}`
-            : "Cash/vendor handoffs connect to Finance (Adnan Majeed) and Maintenance cash purchases (Ehsan ul Haq Qureshi)."}
+            ? `Khalil's revolving-fund reports go to the Finance Department. ${getCrossModuleNotice("maintenance")}`
+            : "Khalil's revolving-fund reports are reviewed by the Finance Department. This is separate from Adnan Majeed's utility/SAP logbook and Maintenance cash purchases."}
         </p>
       </div>
     </div>

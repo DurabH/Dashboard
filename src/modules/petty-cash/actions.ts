@@ -243,7 +243,7 @@ export async function markHandedToFinanceAction(
   });
 
   revalidatePath("/petty-cash");
-  return { ok: true, message: "Marked as handed to Finance (Adnan Majeed)." };
+  return { ok: true, message: "Marked as handed to the Finance Department." };
 }
 
 export async function cancelPettyCashEntryAction(input: {

@@ -58,15 +58,10 @@ export const MODULE_DEFINITIONS: Record<ModuleKey, ModuleDefinition> = {
     title: "FICO, Invoices & Utilities",
     shortTitle: "Finance",
     staffName: "Adnan Majeed",
-    staffTitle: "FICO & Invoices Coordinator",
+    staffTitle: "SAP & Utility Bills Coordinator",
     summary:
-      "Direct invoices, SAP FICO references, utility bills, visiting salaries, and cash/vendor handoffs.",
-    linkedTo: [
-      {
-        moduleKey: "petty-cash",
-        reason: "Petty cash and vendor bill handoffs",
-      },
-    ],
+      "Records utility-bill expenditures (water, gas, electricity, and similar) in the logbook, SAP FICO, and Excel. Does not administer Khalil's float or its reimbursements.",
+    linkedTo: [],
   },
   "petty-cash": {
     key: "petty-cash",
@@ -75,12 +70,8 @@ export const MODULE_DEFINITIONS: Record<ModuleKey, ModuleDefinition> = {
     staffName: "Khalil Ahmed",
     staffTitle: "Petty Cash & Refreshments Coordinator",
     summary:
-      "Internal cash requests, refreshments, worker coordination, and Given / To / Returned settlement tracking.",
+      "Khalil's PKR revolving refreshments fund, itemized expense reports, and Finance Department review/replenishment tracking.",
     linkedTo: [
-      {
-        moduleKey: "finance",
-        reason: "Settled bills and vendor handoff to FICO",
-      },
       {
         moduleKey: "maintenance",
         reason: "Maintenance cash purchases",
