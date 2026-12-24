@@ -86,7 +86,7 @@ function matchesWorkSearch(work: MaintenanceWorkLog, query: string): boolean {
 }
 
 export function MaintenanceView({ data }: { data: MaintenanceData }) {
-  const { user, datePreset, searchQuery } = useDashboard();
+  const { user, datePreset, customRange, searchQuery } = useDashboard();
   const canWrite =
     user.role === "developer" ||
     (user.role === "employee" &&
@@ -118,7 +118,7 @@ export function MaintenanceView({ data }: { data: MaintenanceData }) {
   ]);
   const [nextItemKey, setNextItemKey] = useState(1);
 
-  const bounds = getDatePresetBounds(datePreset);
+  const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
   const query = searchQuery.trim().toLowerCase();
   const visibleBills = data.bills.filter((bill) => {
     if (statusFilter !== "all" && bill.status !== statusFilter) return false;

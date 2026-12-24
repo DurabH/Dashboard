@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="70" font-family="Arial" font-size="38" font-weight="700" fill="#0f2942">Abdul Rehman - Dispatch and Mail Workflow</text>
+  <text x="80" y="105" font-family="Arial" font-size="19" fill="#64748b">Incoming and outgoing letters, parcels, delivery confirmation and courier details</text>
+  <g font-family="Arial">
+    <rect x="80" y="170" width="380" height="220" rx="18" fill="#ecfdf5" stroke="#86efac"/>
+    <text x="270" y="215" text-anchor="middle" font-size="22" font-weight="700" fill="#166534">Incoming Mail</text>
+    <text x="110" y="255">Tracking number / date received</text><text x="110" y="290">Sender / recipient / department</text><text x="110" y="325">Subject / destination</text><text x="110" y="360">Receiver signature and remarks</text>
+    <rect x="610" y="170" width="380" height="220" rx="18" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="800" y="215" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">Outgoing Mail</text>
+    <text x="640" y="255">Tracking number / dispatch date</text><text x="640" y="290">From / to / city / department</text><text x="640" y="325">Subject / received by</text><text x="640" y="360">Courier, delivery date and payment</text>
+    <rect x="1140" y="170" width="380" height="220" rx="18" fill="#fffbeb" stroke="#fde68a"/>
+    <text x="1330" y="215" text-anchor="middle" font-size="22" font-weight="700" fill="#92400e">Delivery Status</text>
+    <text x="1170" y="255">Prepared / Dispatched</text><text x="1170" y="290">In Transit</text><text x="1170" y="325">Delivered / Received</text><text x="1170" y="360">Failed / Returned / Cancelled</text>
+  </g>
+  <rect x="80" y="470" width="1440" height="330" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="800" y="515" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#0f2942">Dashboard Record Structure</text>
+  <g font-family="Arial" font-size="17" fill="#475569">
+    <rect x="130" y="550" width="300" height="190" rx="14" fill="#f8fafc" stroke="#e2e8f0"/><text x="280" y="590" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2942">Traceability</text><text x="160" y="625">Reference / tracking number</text><text x="160" y="655">Date and department</text><text x="160" y="685">Sender and recipient</text><text x="160" y="715">Proof / signature</text>
+    <rect x="500" y="550" width="300" height="190" rx="14" fill="#f8fafc" stroke="#e2e8f0"/><text x="650" y="590" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2942">Filters and KPIs</text><text x="530" y="625">Today / month / custom range</text><text x="530" y="655">Incoming / outgoing counts</text><text x="530" y="685">Department summaries</text><text x="530" y="715">Pending delivery counts</text>
+    <rect x="870" y="550" width="300" height="190" rx="14" fill="#f8fafc" stroke="#e2e8f0"/><text x="1020" y="590" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2942">Courier Costs</text><text x="900" y="625">Courier or hand delivery</text><text x="900" y="655">Payment amount</text><text x="900" y="685">Vendor reference</text><text x="900" y="715">Finance handoff later</text>
+    <rect x="1240" y="550" width="230" height="190" rx="14" fill="#f8fafc" stroke="#e2e8f0"/><text x="1355" y="590" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2942">Open Decisions</text><text x="1270" y="625">Proof of delivery</text><text x="1270" y="655">Courier payment</text><text x="1270" y="685">Parcel statuses</text><text x="1270" y="715">Tracking optional</text>
+  </g>
+</svg>

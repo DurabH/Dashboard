@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="70" font-family="Arial" font-size="38" font-weight="700" fill="#0f2942">Ehsan ul Haq Qureshi - Maintenance and Work</text>
+  <text x="80" y="105" font-family="Arial" font-size="19" fill="#64748b">Separate operational work evidence from actual cash and bill payments</text>
+  <g font-family="Arial">
+    <rect x="80" y="170" width="260" height="150" rx="18" fill="#ffffff" stroke="#cbd5e1"/><text x="210" y="210" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Maintenance Need</text><text x="210" y="242" text-anchor="middle" font-size="16" fill="#475569">Complaint or repair</text><text x="210" y="270" text-anchor="middle" font-size="16" fill="#475569">Trade and location</text><text x="210" y="298" text-anchor="middle" font-size="16" fill="#475569">Workers / work details</text>
+    <path d="M340 245H430" stroke="#0f2942" stroke-width="4" marker-end="url(#m)"/><defs><marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#0f2942"/></marker></defs>
+    <rect x="430" y="170" width="260" height="150" rx="18" fill="#eff6ff" stroke="#93c5fd"/><text x="560" y="210" text-anchor="middle" font-size="20" font-weight="700" fill="#1e3a8a">Work Type</text><text x="560" y="242" text-anchor="middle" font-size="16" fill="#475569">Free completed work</text><text x="560" y="270" text-anchor="middle" font-size="16" fill="#475569">or Cash Purchase Bill</text>
+    <path d="M690 245H780" stroke="#0f2942" stroke-width="4" marker-end="url(#m)"/>
+  </g>
+  <g font-family="Arial">
+    <rect x="780" y="145" width="330" height="200" rx="18" fill="#ecfdf5" stroke="#86efac"/><text x="945" y="185" text-anchor="middle" font-size="20" font-weight="700" fill="#166534">Completed Work Log</text><text x="945" y="220" text-anchor="middle" font-size="16" fill="#475569">Date / trade / details</text><text x="945" y="250" text-anchor="middle" font-size="16" fill="#475569">Location / workers / remarks</text><text x="945" y="280" text-anchor="middle" font-size="16" fill="#475569">No supplier or bill required</text><text x="945" y="310" text-anchor="middle" font-size="16" fill="#475569">Counts as work, not expense</text>
+    <rect x="780" y="380" width="330" height="230" rx="18" fill="#fffbeb" stroke="#fde68a"/><text x="945" y="420" text-anchor="middle" font-size="20" font-weight="700" fill="#92400e">Maintenance Bill</text><text x="945" y="452" text-anchor="middle" font-size="16" fill="#475569">Bill header and child items</text><text x="945" y="482" text-anchor="middle" font-size="16" fill="#475569">Purchase type / supplier</text><text x="945" y="512" text-anchor="middle" font-size="16" fill="#475569">Tax / payment mode / status</text><text x="945" y="542" text-anchor="middle" font-size="16" fill="#475569">Daily, monthly and trade totals</text><text x="945" y="572" text-anchor="middle" font-size="16" fill="#475569">Cancelled bills retained for audit</text>
+  </g>
+  <path d="M1110 495H1200" stroke="#0f2942" stroke-width="4" marker-end="url(#m)"/>
+  <g font-family="Arial">
+    <rect x="1200" y="380" width="320" height="230" rx="18" fill="#ffffff" stroke="#cbd5e1"/><text x="1360" y="420" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Actual Cash / Payment</text><text x="1360" y="452" text-anchor="middle" font-size="16" fill="#475569">Khalil issues and records cash</text><text x="1360" y="482" text-anchor="middle" font-size="16" fill="#475569">Finance records invoice/SAP where applicable</text><text x="1360" y="512" text-anchor="middle" font-size="16" fill="#475569">Operational work is evidence, not a payment</text><text x="1360" y="542" text-anchor="middle" font-size="16" fill="#475569">Avoid dual-counting across modules</text>
+  </g>
+  <rect x="80" y="680" width="1440" height="150" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="800" y="720" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#0f2942">Maintenance Reporting</text>
+  <g font-family="Arial" font-size="17" text-anchor="middle" fill="#475569">
+    <text x="220" y="760">Paid / Pending / Partial / Cancelled</text>
+    <text x="560" y="760">Daily and monthly spend</text>
+    <text x="900" y="760">Trade/category breakdown</text>
+    <text x="1240" y="760">Work completed versus cash spent</text>
+  </g>
+</svg>

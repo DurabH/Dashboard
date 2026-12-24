@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="70" font-family="Arial" font-size="38" font-weight="700" fill="#0f2942">Shakeel Ahmed - Store and Inventory Workflow</text>
+  <text x="80" y="105" font-family="Arial" font-size="19" fill="#64748b">Demand, stock check, purchase process, goods receipt and departmental issue</text>
+  <g font-family="Arial">
+    <rect x="80" y="180" width="220" height="120" rx="18" fill="#ffffff" stroke="#cbd5e1"/><text x="190" y="220" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Department Request</text><text x="190" y="250" text-anchor="middle" font-size="16" fill="#475569">Item / quantity / unit</text><text x="190" y="275" text-anchor="middle" font-size="16" fill="#475569">Department / cost center</text>
+    <path d="M300 240H390" stroke="#0f2942" stroke-width="4" marker-end="url(#s)"/><defs><marker id="s" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#0f2942"/></marker></defs>
+    <rect x="390" y="180" width="220" height="120" rx="18" fill="#eff6ff" stroke="#93c5fd"/><text x="500" y="220" text-anchor="middle" font-size="20" font-weight="700" fill="#1e3a8a">Stock Check</text><text x="500" y="250" text-anchor="middle" font-size="16" fill="#475569">Available / insufficient</text><text x="500" y="275" text-anchor="middle" font-size="16" fill="#475569">Low-stock warning</text>
+    <path d="M610 240H700" stroke="#0f2942" stroke-width="4" marker-end="url(#s)"/>
+    <rect x="700" y="150" width="220" height="180" rx="18" fill="#ffffff" stroke="#cbd5e1"/><text x="810" y="190" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Two Outcomes</text><text x="810" y="225" text-anchor="middle" font-size="17" fill="#16a34a">Available - Issue</text><text x="810" y="260" text-anchor="middle" font-size="17" fill="#b45309">Unavailable - PR</text><text x="810" y="295" text-anchor="middle" font-size="16" fill="#475569">Linked records retained</text>
+    <path d="M920 210H1010" stroke="#16a34a" stroke-width="4"/><path d="M920 275H1010" stroke="#b45309" stroke-width="4"/>
+    <rect x="1010" y="150" width="220" height="120" rx="18" fill="#ecfdf5" stroke="#86efac"/><text x="1120" y="190" text-anchor="middle" font-size="20" font-weight="700" fill="#166534">Direct Issue</text><text x="1120" y="220" text-anchor="middle" font-size="16" fill="#475569">Issued quantity locked</text><text x="1120" y="245" text-anchor="middle" font-size="16" fill="#475569">On-hand stock reduced</text>
+    <rect x="1010" y="300" width="220" height="120" rx="18" fill="#fffbeb" stroke="#fde68a"/><text x="1120" y="340" text-anchor="middle" font-size="20" font-weight="700" fill="#92400e">Purchase Requisition</text><text x="1120" y="370" text-anchor="middle" font-size="16" fill="#475569">PR / GL / department</text><text x="1120" y="395" text-anchor="middle" font-size="16" fill="#475569">Send to Finance/Procurement</text>
+  </g>
+  <path d="M1230 360H1320V630H1230" fill="none" stroke="#0f2942" stroke-width="4" marker-end="url(#s)"/>
+  <g font-family="Arial">
+    <rect x="1300" y="150" width="220" height="120" rx="18" fill="#ffffff" stroke="#cbd5e1"/><text x="1410" y="190" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">GRN Receipt</text><text x="1410" y="220" text-anchor="middle" font-size="16" fill="#475569">Invoice / PO / GRN</text><text x="1410" y="245" text-anchor="middle" font-size="16" fill="#475569">Partial receipt supported</text>
+  </g>
+  <g font-family="Arial">
+    <rect x="80" y="540" width="1440" height="255" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="800" y="580" text-anchor="middle" font-size="22" font-weight="700" fill="#0f2942">Inventory and Accountability Controls</text>
+    <rect x="130" y="610" width="300" height="145" rx="14" fill="#eff6ff" stroke="#93c5fd"/><text x="280" y="650" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Inventory</text><text x="280" y="685" text-anchor="middle" font-size="15" fill="#475569">Exact on-hand quantity</text><text x="280" y="715" text-anchor="middle" font-size="15" fill="#475569">Reorder-level alerts</text>
+    <rect x="490" y="610" width="300" height="145" rx="14" fill="#eff6ff" stroke="#93c5fd"/><text x="640" y="650" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Stock Protection</text><text x="640" y="685" text-anchor="middle" font-size="15" fill="#475569">Issue rejects excess quantity</text><text x="640" y="715" text-anchor="middle" font-size="15" fill="#475569">Atomic stock updates</text>
+    <rect x="850" y="610" width="300" height="145" rx="14" fill="#eff6ff" stroke="#93c5fd"/><text x="1000" y="650" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Partial Delivery</text><text x="1000" y="685" text-anchor="middle" font-size="15" fill="#475569">Separate GRN receipt lines</text><text x="1000" y="715" text-anchor="middle" font-size="15" fill="#475569">Received quantity retained</text>
+    <rect x="1210" y="610" width="260" height="145" rx="14" fill="#eff6ff" stroke="#93c5fd"/><text x="1340" y="650" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Records</text><text x="1340" y="685" text-anchor="middle" font-size="15" fill="#475569">Reference numbers</text><text x="1340" y="715" text-anchor="middle" font-size="15" fill="#475569">Audit and date filters</text>
+  </g>
+</svg>

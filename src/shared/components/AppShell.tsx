@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2,
   Coins,
   Cpu,
   Database,
@@ -44,8 +44,10 @@ const MODULE_ICONS: Record<ModuleKey, typeof Package> = {
   maintenance: Wrench,
 };
 
-function getPageTitle(pathname: string): string {
-  if (pathname === "/") return "Management Overview";
+function getPageTitle(pathname: string, role: string): string {
+  if (pathname === "/") {
+    return role === "developer" ? "Developer View" : "Management Overview";
+  }
   if (pathname === "/employees") return "Staff & Access Control";
   if (pathname === "/lists") return "Shared Controlled Lists";
   const match = MODULE_LIST.find((m) => `/${m.key}` === pathname);
@@ -54,8 +56,15 @@ function getPageTitle(pathname: string): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, datePreset, setDatePreset, searchQuery, setSearchQuery } =
-    useDashboard();
+  const {
+    user,
+    datePreset,
+    setDatePreset,
+    customRange,
+    setCustomRange,
+    searchQuery,
+    setSearchQuery,
+  } = useDashboard();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const showAll = canViewAllModules(user.role);
@@ -65,13 +74,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? MODULE_LIST
     : MODULE_LIST.filter((m) => m.key === user.assignedModule);
 
-  const activeBounds = getDatePresetBounds(datePreset);
+  const activeBounds = getDatePresetBounds(
+    datePreset,
+    new Date(),
+    customRange
+  );
+  const activeFilterLabel = DATE_PRESET_LABELS[datePreset];
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0F2942] text-slate-100">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300">
-          <Building2 className="h-5 w-5" />
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white p-1.5">
+          <Image
+            src="/riphah-logo.png"
+            alt="Riphah International University"
+            width={40}
+            height={40}
+            className="h-9 w-9 object-contain"
+          />
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight text-white">
@@ -192,9 +212,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block">
+        {sidebarContent}
+      </aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
@@ -218,7 +240,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-y-auto">
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
           <div className="flex items-center gap-3">
@@ -232,10 +254,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <div>
               <h1 className="text-lg font-semibold text-slate-900">
-                {getPageTitle(pathname)}
+                {getPageTitle(pathname, user.role)}
               </h1>
               <p className="text-xs text-slate-500">
-                Filter window: {activeBounds.from} to {activeBounds.to} (PKT)
+                Active filter: {activeFilterLabel} · {activeBounds.from} to{" "}
+                {activeBounds.to} (PKT)
               </p>
             </div>
           </div>
@@ -253,9 +276,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <select
+              key={datePreset}
               aria-label="Date preset filter"
               value={datePreset}
-              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+              onChange={(event) => {
+                const nextPreset = event.target.value as DatePreset;
+                setDatePreset(nextPreset);
+                window.dispatchEvent(
+                  new CustomEvent<DatePreset>("dashboard-date-change", {
+                    detail: nextPreset,
+                  })
+                );
+              }}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none"
             >
               {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((key) => (
@@ -265,16 +297,38 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </select>
 
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-1 text-xs font-medium",
-                isReadOnly
-                  ? "bg-slate-100 text-slate-700"
-                  : "bg-[#0F2942] text-white"
-              )}
-            >
-              {isReadOnly ? "View Only" : "Full Write Access"}
-            </span>
+            {datePreset === "custom" && (
+              <div className="flex items-center gap-2">
+                <input
+                  aria-label="Custom filter start date"
+                  type="date"
+                  value={customRange.from}
+                  max={customRange.to || undefined}
+                  onChange={(event) =>
+                    setCustomRange({
+                      ...customRange,
+                      from: event.target.value,
+                    })
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                />
+                <span className="text-xs text-slate-400">to</span>
+                <input
+                  aria-label="Custom filter end date"
+                  type="date"
+                  value={customRange.to}
+                  min={customRange.from || undefined}
+                  onChange={(event) =>
+                    setCustomRange({
+                      ...customRange,
+                      to: event.target.value,
+                    })
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                />
+              </div>
+            )}
+
           </div>
         </header>
 

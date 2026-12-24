@@ -307,5 +307,6 @@ Still open (to confirm when reaching the relevant step):
 - **Remaining (see Section 16 for phase scope):**
   - Owner: Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test the work log and bill forms with made-up data.
   - Owner: Smoke-test Store inventory, request, PR, GRN, partial-delivery, and issue flows with made-up data.
+  - Shared date filtering now supports Today, Yesterday, This Month, Last Month, and a custom from/to range. Overview employee-module buttons generate per-employee PDF reports for the active range; modules not yet implemented produce a PDF stating that no records are available.
   - Confirm the open Maintenance complaint-tracking and work-assignment requirements and Store approval stages; build the other operational modules (`dispatch`, `finance`, `technical`) and Manager/DM filtered exports.
   - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.

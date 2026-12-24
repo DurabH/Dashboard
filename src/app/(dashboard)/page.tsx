@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -15,6 +16,7 @@ import {
   canViewAllModules,
   MODULE_DEFINITIONS,
   MODULE_LIST,
+  type ModuleKey,
 } from "@/shared/types/roles";
 import { useDashboard } from "@/shared/components/DashboardContext";
 import {
@@ -22,7 +24,6 @@ import {
   formatDatePK,
   getDatePresetBounds,
 } from "@/shared/lib/format";
-
 const KPI_CARDS = [
   {
     label: "Spend This Month",
@@ -51,7 +52,15 @@ const KPI_CARDS = [
 ];
 
 export default function OverviewPage() {
-  const { user, datePreset, searchQuery } = useDashboard();
+  const { user, datePreset, customRange, searchQuery } = useDashboard();
+  const [exportingModuleKey, setExportingModuleKey] = useState<ModuleKey | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [exportRanges, setExportRanges] = useState<
+    Partial<Record<ModuleKey, { from: string; to: string }>>
+  >({});
 
   if (!canViewAllModules(user.role)) {
     const myMod = user.assignedModule
@@ -86,7 +95,7 @@ export default function OverviewPage() {
     );
   }
 
-  const bounds = getDatePresetBounds(datePreset);
+  const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
   const canExport = canExportEmployeeReports(user.role);
   const filteredModules = MODULE_LIST.filter((mod) => {
     if (!searchQuery.trim()) return true;
@@ -97,6 +106,37 @@ export default function OverviewPage() {
       mod.summary.toLowerCase().includes(q)
     );
   });
+
+  function downloadModulePdf(
+    moduleKey: ModuleKey,
+    from: string,
+    to: string
+  ) {
+    if (!from || !to || from > to) {
+      setExportFeedback({
+        ok: false,
+        message: "Select a valid export from date and export to date.",
+      });
+      return;
+    }
+
+    setExportingModuleKey(moduleKey);
+    const downloadUrl =
+      `/api/reports/${moduleKey}` +
+      `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setExportFeedback({
+      ok: true,
+      message: `PDF download started for ${from} to ${to}.`,
+    });
+    window.setTimeout(() => setExportingModuleKey(null), 1500);
+  }
 
   return (
     <div className="space-y-6">
@@ -110,6 +150,17 @@ export default function OverviewPage() {
           Data entered up to: <strong>{formatDatePK(new Date())}</strong>
         </span>
       </div>
+      {exportFeedback?.message && (
+        <div
+          className={
+            exportFeedback.ok
+              ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+              : "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          }
+        >
+          {exportFeedback.message}
+        </div>
+      )}
 
       {/* 4 KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -172,7 +223,50 @@ export default function OverviewPage() {
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+              {canExport && (
+                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                  <label className="space-y-1 text-[11px] font-medium text-slate-600">
+                    <span>Export from</span>
+                    <input
+                      type="date"
+                      aria-label={`Export from date for ${mod.staffName}`}
+                      value={exportRanges[mod.key]?.from ?? bounds.from}
+                      max={exportRanges[mod.key]?.to ?? bounds.to}
+                      onChange={(event) =>
+                        setExportRanges((current) => ({
+                          ...current,
+                          [mod.key]: {
+                            from: event.target.value,
+                            to: current[mod.key]?.to ?? bounds.to,
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-700"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[11px] font-medium text-slate-600">
+                    <span>Export to</span>
+                    <input
+                      type="date"
+                      aria-label={`Export to date for ${mod.staffName}`}
+                      value={exportRanges[mod.key]?.to ?? bounds.to}
+                      min={exportRanges[mod.key]?.from ?? bounds.from}
+                      onChange={(event) =>
+                        setExportRanges((current) => ({
+                          ...current,
+                          [mod.key]: {
+                            from: current[mod.key]?.from ?? bounds.from,
+                            to: event.target.value,
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-700"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="mt-3 flex items-center justify-between">
                 <Link
                   href={`/${mod.key}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#0F2942] hover:underline"
@@ -184,12 +278,23 @@ export default function OverviewPage() {
                 {canExport && (
                   <button
                     type="button"
-                    disabled
-                    title={`Download ${mod.staffName} (${DATE_PRESET_LABELS[datePreset]}) — enabled with Phase 2 module data`}
-                    className="inline-flex cursor-not-allowed items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-500"
+                    disabled={exportingModuleKey === mod.key}
+                    onClick={() =>
+                      downloadModulePdf(
+                        mod.key,
+                        exportRanges[mod.key]?.from ?? bounds.from,
+                        exportRanges[mod.key]?.to ?? bounds.to
+                      )
+                    }
+                    title={`Download ${mod.staffName} PDF (${exportRanges[mod.key]?.from ?? bounds.from} to ${exportRanges[mod.key]?.to ?? bounds.to})`}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#0F2942] hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Export ({DATE_PRESET_LABELS[datePreset]})</span>
+                    <span>
+                      {exportingModuleKey === mod.key
+                        ? "Generating..."
+                        : "Export PDF"}
+                    </span>
                   </button>
                 )}
               </div>

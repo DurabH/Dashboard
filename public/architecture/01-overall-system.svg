@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="70" font-family="Arial" font-size="38" font-weight="700" fill="#0f2942">Administration Dashboard - Overall System Architecture</text>
+  <text x="80" y="105" font-family="Arial" font-size="19" fill="#64748b">Modular monolithic Next.js application with Supabase security and external document storage</text>
+
+  <rect x="80" y="150" width="260" height="115" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="210" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Users</text>
+  <text x="210" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Developer / Manager / DM</text>
+  <text x="210" y="244" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Six Operational Employees</text>
+
+  <rect x="430" y="150" width="310" height="115" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="585" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Next.js Application</text>
+  <text x="585" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">App Router / Server Components</text>
+  <text x="585" y="244" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Server Actions / Role Checks</text>
+
+  <rect x="830" y="150" width="310" height="115" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="985" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Supabase</text>
+  <text x="985" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">PostgreSQL / Auth / RLS</text>
+  <text x="985" y="244" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Audit Logs / Stored Procedures</text>
+
+  <rect x="1230" y="150" width="290" height="115" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="1375" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Document Storage</text>
+  <text x="1375" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">University Google Shared Drive</text>
+  <text x="1375" y="244" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Metadata and File IDs in Supabase</text>
+
+  <path d="M340 207H430M740 207H830M1140 207H1230" stroke="#0f2942" stroke-width="3" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#0f2942"/></marker></defs>
+
+  <g font-family="Arial">
+    <rect x="80" y="350" width="220" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="190" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Store</text>
+    <text x="190" y="420" text-anchor="middle" font-size="15" fill="#475569">Requests / PR / GRN</text>
+    <text x="190" y="446" text-anchor="middle" font-size="15" fill="#475569">Inventory / Issues</text>
+
+    <rect x="330" y="350" width="220" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="440" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Petty Cash</text>
+    <text x="440" y="420" text-anchor="middle" font-size="15" fill="#475569">Cash Movements</text>
+    <text x="440" y="446" text-anchor="middle" font-size="15" fill="#475569">Refreshments / Events</text>
+
+    <rect x="580" y="350" width="220" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="690" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Maintenance</text>
+    <text x="690" y="420" text-anchor="middle" font-size="15" fill="#475569">Bills / Work Logs</text>
+    <text x="690" y="446" text-anchor="middle" font-size="15" fill="#475569">Trades / Locations</text>
+
+    <rect x="830" y="350" width="220" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="940" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Dispatch</text>
+    <text x="940" y="420" text-anchor="middle" font-size="15" fill="#475569">Incoming / Outgoing</text>
+    <text x="940" y="446" text-anchor="middle" font-size="15" fill="#475569">Tracking / Delivery</text>
+
+    <rect x="1080" y="350" width="220" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="1190" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Finance</text>
+    <text x="1190" y="420" text-anchor="middle" font-size="15" fill="#475569">FICO / Invoices</text>
+    <text x="1190" y="446" text-anchor="middle" font-size="15" fill="#475569">Utilities / Salaries</text>
+
+    <rect x="1330" y="350" width="190" height="150" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="1425" y="390" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">Technical</text>
+    <text x="1425" y="420" text-anchor="middle" font-size="15" fill="#475569">Equipment / Events</text>
+    <text x="1425" y="446" text-anchor="middle" font-size="15" fill="#475569">Repairs / Support</text>
+  </g>
+
+  <rect x="80" y="575" width="1440" height="235" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="800" y="615" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#0f2942">Cross-Module Controls and Reporting</text>
+  <g font-family="Arial" font-size="17" fill="#475569">
+    <text x="160" y="660">Shared users and departments</text>
+    <text x="160" y="690">Controlled locations and vendors</text>
+    <text x="160" y="720">Audit history and cancellation reasons</text>
+    <text x="520" y="660">No duplicate payment counting</text>
+    <text x="520" y="690">Khalil is the payment/cash owner</text>
+    <text x="520" y="720">Finance/SAP stores official references</text>
+    <text x="880" y="660">Date presets and custom ranges</text>
+    <text x="880" y="690">Per-employee PDF exports</text>
+    <text x="880" y="720">Management KPIs and project status</text>
+    <text x="1240" y="660">CAPPEX project portfolio</text>
+    <text x="1240" y="690">Approved / Upcoming / Overdue</text>
+    <text x="1240" y="720">Budget and remaining balance</text>
+  </g>
+  <rect x="600" y="760" width="400" height="32" rx="16" fill="#0f2942"/>
+  <text x="800" y="782" text-anchor="middle" font-family="Arial" font-size="15" font-weight="700" fill="#ffffff">Official record: Supabase + controlled SAP/Finance references</text>
+</svg>

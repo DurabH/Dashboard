@@ -59,7 +59,7 @@ const STATUS_BADGE: Record<PettyCashStatus, string> = {
 };
 
 export function PettyCashView({ data }: { data: PettyCashPageData }) {
-  const { user, datePreset, searchQuery } = useDashboard();
+  const { user, datePreset, customRange, searchQuery } = useDashboard();
   const canWrite =
     user.role === "developer" ||
     (user.role === "employee" &&
@@ -84,7 +84,7 @@ export function PettyCashView({ data }: { data: PettyCashPageData }) {
   const [moveDate, setMoveDate] = useState(getTodayPKISO());
   const [moveNote, setMoveNote] = useState("");
 
-  const bounds = getDatePresetBounds(datePreset);
+  const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
   const q = searchQuery.trim().toLowerCase();
 
   const visibleEntries = data.entries.filter((entry) => {

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="70" font-family="Arial" font-size="38" font-weight="700" fill="#0f2942">Khalil Ahmed - Petty Cash and Event Management</text>
+  <text x="80" y="105" font-family="Arial" font-size="19" fill="#64748b">Cash, refreshments, worker coordination, event execution and final settlement</text>
+  <rect x="80" y="150" width="300" height="120" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="230" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Entry Type</text>
+  <text x="230" y="225" text-anchor="middle" font-family="Arial" font-size="17" fill="#475569">Daily Refreshment</text>
+  <text x="230" y="250" text-anchor="middle" font-family="Arial" font-size="17" fill="#475569">or Event Management</text>
+  <path d="M380 210H500" stroke="#0f2942" stroke-width="3" marker-end="url(#p)"/>
+  <defs><marker id="p" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#0f2942"/></marker></defs>
+  <rect x="500" y="150" width="320" height="120" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="660" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#1e3a8a">Record Details</text>
+  <text x="660" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Date, recipient, purpose, category</text>
+  <text x="660" y="245" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Department, vendor, currency, notes</text>
+  <path d="M820 210H940" stroke="#0f2942" stroke-width="3" marker-end="url(#p)"/>
+  <rect x="940" y="150" width="280" height="120" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="1080" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#0f2942">Cash Movement</text>
+  <text x="1080" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Given / Billed / Returned</text>
+  <text x="1080" y="245" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Balance calculated exactly</text>
+  <path d="M1220 210H1320" stroke="#0f2942" stroke-width="3" marker-end="url(#p)"/>
+  <rect x="1320" y="150" width="200" height="120" rx="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <text x="1420" y="190" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#92400e">Settlement</text>
+  <text x="1420" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Unbilled / Billed</text>
+  <text x="1420" y="245" text-anchor="middle" font-family="Arial" font-size="16" fill="#475569">Handed to Finance</text>
+
+  <text x="80" y="340" font-family="Arial" font-size="24" font-weight="700" fill="#0f2942">Event View - Additional Details</text>
+  <g font-family="Arial" font-size="17" fill="#475569">
+    <rect x="80" y="370" width="410" height="250" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="285" y="410" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Event Identification</text>
+    <text x="110" y="450">Event name and date</text>
+    <text x="110" y="482">Location and department</text>
+    <text x="110" y="514">Responsible team members</text>
+    <text x="110" y="546">Vendor / worker coordination</text>
+    <text x="110" y="578">Supporting event notes</text>
+    <rect x="595" y="370" width="410" height="250" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="800" y="410" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Execution and Cost</text>
+    <text x="625" y="450">Arrangements and work completed</text>
+    <text x="625" y="482">Refreshments and supplies</text>
+    <text x="625" y="514">Cash given and actual expenditure</text>
+    <text x="625" y="546">Returned cash and shortage/excess</text>
+    <text x="625" y="578">Documents / bills references</text>
+    <rect x="1110" y="370" width="410" height="250" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="1315" y="410" text-anchor="middle" font-size="20" font-weight="700" fill="#0f2942">Event Status</text>
+    <text x="1140" y="450">Upcoming</text>
+    <text x="1140" y="482">In Progress / Pending</text>
+    <text x="1140" y="514">Completed Successfully</text>
+    <text x="1140" y="546">Delayed / Overdue</text>
+    <text x="1140" y="578">Cancelled with reason</text>
+  </g>
+  <rect x="80" y="680" width="1440" height="145" rx="18" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="800" y="720" text-anchor="middle" font-family="Arial" font-size="22" font-weight="700" fill="#1e3a8a">Dashboard Event KPIs</text>
+  <g font-family="Arial" text-anchor="middle">
+    <text x="220" y="765" font-size="18" font-weight="700" fill="#0f2942">Events Today</text>
+    <text x="560" y="765" font-size="18" font-weight="700" fill="#0f2942">Events This Month</text>
+    <text x="900" y="765" font-size="18" font-weight="700" fill="#0f2942">Events Completed</text>
+    <text x="1240" y="765" font-size="18" font-weight="700" fill="#0f2942">Upcoming / Overdue</text>
+  </g>
+</svg>

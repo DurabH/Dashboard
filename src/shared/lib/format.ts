@@ -29,13 +29,24 @@ export function formatDatePK(input: Date | string): string {
   return `${day}-${month}-${year}`;
 }
 
-export type DatePreset = "today" | "yesterday" | "this_month" | "last_month";
+export type DatePreset =
+  | "today"
+  | "yesterday"
+  | "this_month"
+  | "last_month"
+  | "custom";
+
+export interface CustomDateRange {
+  from: string;
+  to: string;
+}
 
 export const DATE_PRESET_LABELS: Record<DatePreset, string> = {
   today: "Today",
   yesterday: "Yesterday",
   this_month: "This Month",
   last_month: "Last Month",
+  custom: "Custom Range",
 };
 
 /**
@@ -43,7 +54,8 @@ export const DATE_PRESET_LABELS: Record<DatePreset, string> = {
  */
 export function getDatePresetBounds(
   preset: DatePreset,
-  now: Date = new Date()
+  now: Date = new Date(),
+  customRange?: CustomDateRange
 ): { from: string; to: string } {
   const pkNow = new Date(
     now.toLocaleString("en-US", { timeZone: PK_TIME_ZONE })
@@ -80,6 +92,17 @@ export function getDatePresetBounds(
         from: toISODate(year, month - 1, 1),
         to: toISODate(year, month, 0),
       };
+    }
+    case "custom": {
+      if (
+        customRange?.from &&
+        customRange?.to &&
+        customRange.from <= customRange.to
+      ) {
+        return customRange;
+      }
+      const iso = toISODate(year, month, day);
+      return { from: iso, to: iso };
     }
   }
 }

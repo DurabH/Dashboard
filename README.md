@@ -158,6 +158,17 @@ The project uses one modular monolithic application rather than separate microse
 
 ## System architecture
 
+### Architecture diagrams
+
+- [Overall system architecture](./public/architecture/01-overall-system.svg)
+- [Petty Cash and Event Management](./public/architecture/02-petty-cash-events.svg)
+- [Store and Inventory](./public/architecture/03-store.svg)
+- [Maintenance](./public/architecture/04-maintenance.svg)
+- [Dispatch](./public/architecture/05-dispatch.svg)
+- [Finance](./public/architecture/06-finance.svg)
+- [Technical and Auditorium](./public/architecture/07-technical.svg)
+- [CAPPEX and Management Oversight](./public/architecture/08-cappex-management.svg)
+
 The application uses Next.js Server Components and Server Actions:
 
 - Server Components load module data.
@@ -370,6 +381,8 @@ Manager and Deputy Manager export requirements include:
 - Reference-number filtering
 - Complete archive packages
 - Status, department, and employee filters
+- A custom date range from a selected start date to a selected end date
+- PDF downloads for employee-module records
 
 Export functionality is not currently implemented. Management module reporting is planned after the remaining operational modules are built.
 
@@ -410,6 +423,7 @@ Export functionality is not currently implemented. Management module reporting i
 - Security headers
 - Tested backup restoration
 - Production deployment configuration
+- Dispatcher and Technical PDF source data
 
 ## Roadmap
 

@@ -37,7 +37,7 @@ function formatQuantity(value: number): string {
 }
 
 export function StoreView({ data }: { data: StoreData }) {
-  const { user, datePreset, searchQuery } = useDashboard();
+  const { user, datePreset, customRange, searchQuery } = useDashboard();
   const canWrite =
     user.role === "developer" ||
     (user.role === "employee" &&
@@ -49,7 +49,7 @@ export function StoreView({ data }: { data: StoreData }) {
   const [prState, prAction, prPending] = useActionState(createStorePRAction, INITIAL_STATE);
   const [grnState, grnAction, grnPending] = useActionState(createStoreGRNAction, INITIAL_STATE);
   const [issueState, issueAction, issuePending] = useActionState(createStoreIssueAction, INITIAL_STATE);
-  const bounds = getDatePresetBounds(datePreset);
+  const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
   const q = searchQuery.trim().toLowerCase();
 
   const visibleInventory = data.inventory.filter((item) =>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building2 } from "lucide-react";
+import Image from "next/image";
 import { getActiveProfile } from "@/server/auth/guards";
 import { LoginForm } from "@/app/(auth)/login/LoginForm";
 
@@ -23,9 +23,13 @@ export default async function LoginPage({
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0F2942] text-amber-300">
-            <Building2 className="h-5 w-5" />
-          </div>
+          <Image
+            src="/riphah-logo.png"
+            alt="Riphah International University"
+            width={48}
+            height={48}
+            className="h-12 w-12 shrink-0 rounded-lg object-contain"
+          />
           <div>
             <h1 className="text-lg font-semibold text-slate-900">
               Administration Dashboard
