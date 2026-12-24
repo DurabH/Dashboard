@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test Maintenance and Store with made-up data.
+**Next task:** See Section 17 for current status. Apply Store migrations `0009_store_initial_departments.sql` and `0010_store_procurement_registers.sql` in order, then smoke-test the redesigned Store registers with controlled data.
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -59,20 +59,20 @@ Outside the scope:
 Each module has its own records, statuses, and screens.
 
 ### 4.1 Shakeel Ahmed: Store Officer
-Workflow `[Confirmed]`:
-1. A faculty member, employee, or department requests an item.
-2. He checks store availability.
-3. If available, he issues it.
-4. If not, he starts purchasing: checks the department's budget and sends details to Finance and Procurement for approval.
-5. Goods are received, added to inventory, and issued to the department.
-6. He keeps records in SAP and Excel.
+Current register workflow `[Implemented]`:
+1. Record a department request with its date, item, quantity, and unit.
+2. Track physical issue manually as Not issued, Partially issued, or Issued.
+3. Record PR details in the PR Initiating register.
+4. Record GRN details in the GRN register and optionally link the GRN to its PR.
+5. Keep existing inventory data, but do not use this workflow to change stock quantities.
 
 Current records (`Daily SAP Processing.xlsx`):
+- Department request: request date, department, item, quantity, unit, and physical issue status.
 - PR: demand received date, department, cost center, GL, items, amount, PR number, date sent back to Procurement, remarks.
-- GRN: invoice received date, department, GRN type, items, GRN number, amount, PO number, date sent back to Procurement, remarks.
+- GRN: invoice received date, department, GRN type, items, GRN number, amount, PO number, date sent back to Procurement, remarks, and optional linked PR.
 
-Design notes `[Proposed]`: One PR can have many item lines; allow partial deliveries; link request, PR, PO, GRN, stock, and issue.
-`[Open]`: Approval stages, stock transaction rules, meaning of "reconciled", which values come from SAP.
+Future scope `[Proposed]`: Complete the Store workflow with inventory balances, stock checks, receipts, partial deliveries, and stock issue transactions, linking requests, PRs, POs, GRNs, inventory, and issues.
+`[Open]`: Approval stages, stock transaction rules, meaning of "reconciled", and which values come from SAP.
 
 ### 4.2 Abdul Rehman: Dispatch Assistant
 Work `[Confirmed]`: Records outgoing and incoming letters and parcels, tracking numbers, sender, recipient, department, destination, receiver, and delivery details.
@@ -126,7 +126,7 @@ Required rules `[Confirmed]`:
 
 ## 5. How Modules Connect
 - Money chain: Ehsan (need and purchase) -> Khalil (cash given and returned) -> Adnan (invoice, FICO, and SAP reference).
-- Purchase chain: department request -> Shakeel (stock check, PR) -> Finance and Procurement -> GRN -> issue.
+- Purchase chain (current register phase): department request -> PR -> linked GRN -> manual physical issue status. Stock checks, inventory updates, and formal Finance/Procurement approvals are future scope.
 - `[Proposed]` One real expense is one record with linked events. It must never be counted twice in totals.
 - `[Confirmed]` When viewing their own module, operational employees do not see other employees' module data; any cross-module link shows a message directing them to go to the relevant employee.
 - Shared lists for all modules: staff, departments, cost centers, vendors, locations, attachments, audit history.
@@ -291,6 +291,7 @@ Still open (to confirm when reaching the relevant step):
 - **Phase 2 — Petty Cash & Refreshments Module (`typecheck`, `lint`, `build` passed):**
   - Migration `supabase/migrations/0003_petty_cash.sql` **confirmed applied in Supabase** (`petty_cash_entries`, `petty_cash_movements`, sequential `PC-YYYY-NNNN` refs, `numeric(14,2)` money columns, no `DELETE` grants, RLS restricting read to management/Khalil and write to developer or enabled self-entry).
   - `src/modules/petty-cash/` wires Khalil's revolving fund into `/petty-cash`. Each expense is entered once; the database automatically groups entries under an open report. Management records external Finance review and replenishment.
+  - The fund overview presents total non-cancelled expenses and total Finance reimbursements in separate summary cards.
   - The Overview date-range PDF includes petty-cash expense details for the selected dates. Per-report Excel downloads are available before submission; marking a report sent only records its status, and the file must be sent to Finance separately.
   - This workflow is separate from Adnan's utility/SAP/Excel expenditure logbook; Adnan does not pay or replenish Khalil's float from a personal wallet.
   - Migration `supabase/migrations/0007_khalil_revolving_fund.sql` was applied by the owner, and the owner has now applied `supabase/migrations/0008_single_petty_cash_entry.sql` and confirmed that `record_petty_cash_expense(date,text,text,text,text,numeric)` exists in Supabase.
@@ -300,18 +301,21 @@ Still open (to confirm when reaching the relevant step):
   - `src/modules/maintenance/` is wired into `/maintenance`. It captures the documented bill and line-item fields, separates repair consumables, third-party purchases, and asset purchases, and calculates daily, monthly, and entered category/trade totals on the server. Bill-item quantity fields start blank and require an explicit entry.
   - Payment status is currently entered/updated directly from the confirmed statuses; the proposed payment-entry ledger was not added because its fields are not confirmed. Item categories are free text; no trade list was invented.
   - A separate completed-work log is implemented for no-bill work. It records date, trade, work details, optional location, optional worker/attendant names, and remarks, with no supplier, bill, or cost fields. Employee write access remains read-only until Phase 3.
-  - Migration `supabase/migrations/0005_maintenance_work_logs.sql` is written but **not yet run in Supabase**; it creates the work-log table and RLS policies.
+  - Migration `supabase/migrations/0005_maintenance_work_logs.sql` was run and tested by the owner; it creates the work-log table and RLS policies.
   - Complaint tracking and work assignments remain open and are not implemented.
   - The owner confirms the local dashboard is running. Maintenance has not yet been smoke-tested in the live app during this session.
-- **Phase 2 — Store & Inventory (`typecheck`, `lint`, `build` passed):**
+- **Phase 2 — Store Procurement Registers (`typecheck`, changed-file lint, and production build passed locally; live migrations and smoke test pending):**
   - Migration `supabase/migrations/0006_store.sql` was run successfully in the Supabase SQL Editor. Live smoke testing is pending.
-  - `src/modules/store/` is wired into `/store`. It covers inventory items, item requests, purchase requisitions, GRNs, partial deliveries, and stock issues.
-  - Stock receipt and issue operations use security-definer PostgreSQL RPC functions; issue operations reject quantities above available stock.
-  - Formal approval stages were left for later implementation. Partial deliveries are represented by GRN status and separate received quantities.
+  - `/store` now focuses on Department Requests, PR Initiating, and GRN registers modeled on `Daily SAP Processing.xlsx`. Requests record the department, items, dashboard reference, and manual physical issue status. PRs and GRNs retain their own dashboard references and official numbers; a GRN can link to its PR.
+  - The Inventory and stock-issue screens are hidden, but their existing tables and records are retained. The new GRN register records paperwork only and does not change stock; physical issue status is a manual register status.
+  - Request, PR, and GRN transaction dates default to today's Pakistan date and remain editable. Optional sent-back dates remain blank unless that event occurred.
+  - PR cost center and GL values are recorded as spreadsheet-style codes/text. GRN and PR item descriptions and amounts are stored directly on their register records; old child-item records remain available for historical display.
+  - Migration `supabase/migrations/0009_store_initial_departments.sql` seeds FC, Islamic, and DELL in the shared department list; further departments can be added under Management > Lists. Migration `supabase/migrations/0010_store_procurement_registers.sql` adds the register fields and manual physical-issue status. Both migrations must be run in order before using the redesigned Store screen.
+  - Formal approval stages remain open for later implementation.
 - **Remaining (see Section 16 for phase scope):**
-  - Owner: Run `supabase/migrations/0005_maintenance_work_logs.sql` in Supabase SQL Editor, then smoke-test the work log and bill forms with made-up data.
   - Owner: Smoke-test single-entry recording, date-range PDF, Excel export, Finance review, and fund replenishment in the live app. Migration 0008 and the read-only database checks are complete; use a real expense or a controlled test environment.
-  - Owner: Smoke-test Store inventory, request, PR, GRN, partial-delivery, and issue flows with made-up data.
+  - Owner: Run migrations `0009_store_initial_departments.sql` and `0010_store_procurement_registers.sql` in order, then smoke-test Department Requests, manual issue statuses, PR entries, GRN entries, and PR-to-GRN linking in a controlled test environment.
   - Shared date filtering now supports Today, Yesterday, This Month, Last Month, and a custom from/to range. Overview employee-module buttons generate per-employee PDF reports for the active range; modules not yet implemented produce a PDF stating that no records are available.
+  - Future Store scope: implement full inventory and stock workflows, including stock checks, receipt/partial-delivery transactions, and stock issue updates; current Store registers deliberately do not change inventory.
   - Confirm the open Maintenance complaint-tracking and work-assignment requirements and Store approval stages; build the other operational modules (`dispatch`, `finance`, `technical`) and Manager/DM filtered exports. The Finance module should focus on Adnan's separate utility-bill logbook and SAP/Excel expenditure records.
   - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.

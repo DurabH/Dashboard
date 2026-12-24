@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireActiveProfile } from "@/server/auth/guards";
 import { ModulePlaceholder } from "@/shared/components/ModulePlaceholder";
+import { getDatePresetBounds } from "@/shared/lib/format";
 import { canViewAllModules, isModuleKey } from "@/shared/types/roles";
 import { getRevolvingFundData } from "@/modules/petty-cash/revolving-fund-queries";
 import { RevolvingFundView } from "@/modules/petty-cash/components/RevolvingFundView";
@@ -57,7 +58,8 @@ export default async function ModulePage({
     }
 
     const data = await getStoreData();
-    return <StoreView data={data} />;
+    const today = getDatePresetBounds("today").from;
+    return <StoreView data={data} today={today} />;
   }
 
   return <ModulePlaceholder moduleKey={module} />;

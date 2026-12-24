@@ -11,6 +11,7 @@ import {
   createStoreIssueSchema,
   createStorePRSchema,
   createStoreRequestSchema,
+  updateStorePhysicalIssueStatusSchema,
 } from "@/modules/store/schema";
 
 export interface StoreActionState {
@@ -125,6 +126,56 @@ export async function createStoreRequestAction(
   return { ok: true, message: "Item request recorded." };
 }
 
+export async function updateStorePhysicalIssueStatusAction(
+  _previous: StoreActionState,
+  formData: FormData
+): Promise<StoreActionState> {
+  const actor = await getActiveProfile();
+  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+    return { ok: false, message: "You have read-only access to Store." };
+  }
+
+  const parsed = updateStorePhysicalIssueStatusSchema.safeParse({
+    requestId: formData.get("requestId"),
+    issueStatus: formData.get("issueStatus"),
+  });
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid issue status." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: request, error: requestError } = await supabase
+    .from("store_requests")
+    .select("id, status, physical_issue_status")
+    .eq("id", parsed.data.requestId)
+    .maybeSingle();
+  if (requestError) return { ok: false, message: "Could not load the department request." };
+  if (!request || request.status === "cancelled") {
+    return { ok: false, message: "This request cannot have its issue status changed." };
+  }
+
+  const { error } = await supabase
+    .from("store_requests")
+    .update({ physical_issue_status: parsed.data.issueStatus })
+    .eq("id", request.id);
+  if (error) return { ok: false, message: "Could not update the physical issue status." };
+
+  if (request.physical_issue_status !== parsed.data.issueStatus) {
+    await writeAuditLog({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "store_request_issue_status_updated",
+      entityType: "store_requests",
+      entityId: request.id,
+      oldValue: { physical_issue_status: request.physical_issue_status },
+      newValue: { physical_issue_status: parsed.data.issueStatus },
+    });
+  }
+
+  revalidatePath("/store");
+  return { ok: true, message: "Physical issue status updated." };
+}
+
 export async function createStorePRAction(
   _previous: StoreActionState,
   formData: FormData
@@ -136,12 +187,13 @@ export async function createStorePRAction(
   const parsed = createStorePRSchema.safeParse({
     demandReceivedDate: formData.get("demandReceivedDate"),
     departmentId: optional(formData.get("departmentId")),
-    costCenterId: optional(formData.get("costCenterId")),
+    costCenterCode: optional(formData.get("costCenterCode")),
     glAccount: optional(formData.get("glAccount")),
     prNumber: optional(formData.get("prNumber")),
+    itemsDescription: formData.get("itemsDescription"),
+    amount: formData.get("amount"),
     sentBackDate: optional(formData.get("sentBackDate")),
     remarks: optional(formData.get("remarks")),
-    items: parseItems(formData.get("items")),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid purchase requisition." };
 
@@ -149,25 +201,16 @@ export async function createStorePRAction(
   const { data: pr, error } = await supabase.from("store_purchase_requisitions").insert({
     demand_received_date: parsed.data.demandReceivedDate,
     department_id: parsed.data.departmentId ?? null,
-    cost_center_id: parsed.data.costCenterId ?? null,
+    pr_cost_center_code: parsed.data.costCenterCode ?? null,
     gl_account: parsed.data.glAccount ?? null,
     pr_number: parsed.data.prNumber ?? null,
+    items_description: parsed.data.itemsDescription,
+    amount: Number(parsed.data.amount),
     sent_back_to_procurement_date: parsed.data.sentBackDate ?? null,
     remarks: parsed.data.remarks ?? null,
     created_by: actor.id,
   }).select("id").single();
   if (error || !pr) return { ok: false, message: "Could not save the purchase requisition." };
-
-  const { error: itemError } = await supabase.from("store_purchase_requisition_items").insert(
-    parsed.data.items.map((item) => ({
-      requisition_id: pr.id,
-      item_name: item.itemName,
-      quantity: Number(item.quantity),
-      unit: item.unit,
-      amount: Number(item.amount),
-    }))
-  );
-  if (itemError) return { ok: false, message: "PR was created but its items could not be saved." };
 
   await writeAuditLog({
     actorId: actor.id,
@@ -175,7 +218,11 @@ export async function createStorePRAction(
     action: "store_pr_created",
     entityType: "store_purchase_requisitions",
     entityId: pr.id,
-    newValue: { demand_received_date: parsed.data.demandReceivedDate, item_count: parsed.data.items.length },
+    newValue: {
+      demand_received_date: parsed.data.demandReceivedDate,
+      pr_number: parsed.data.prNumber ?? null,
+      amount: parsed.data.amount,
+    },
   });
   revalidatePath("/store");
   return { ok: true, message: "Purchase requisition recorded." };
@@ -192,47 +239,50 @@ export async function createStoreGRNAction(
   const parsed = createStoreGRNSchema.safeParse({
     invoiceReceivedDate: formData.get("invoiceReceivedDate"),
     departmentId: optional(formData.get("departmentId")),
+    purchaseRequisitionId: optional(formData.get("purchaseRequisitionId")),
     grnType: formData.get("grnType"),
     grnNumber: optional(formData.get("grnNumber")),
     amount: formData.get("amount"),
+    itemsDescription: formData.get("itemsDescription"),
     poNumber: optional(formData.get("poNumber")),
     sentBackDate: optional(formData.get("sentBackDate")),
     remarks: optional(formData.get("remarks")),
-    status: formData.get("status"),
-    items: parseItems(formData.get("items")),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid GRN." };
 
   const supabase = await createSupabaseServerClient();
-  const { data: grnId, error } = await supabase.rpc("receive_store_grn", {
-    p_invoice_received_date: parsed.data.invoiceReceivedDate,
-    p_department_id: parsed.data.departmentId ?? null,
-    p_grn_type: parsed.data.grnType,
-    p_grn_number: parsed.data.grnNumber ?? "",
-    p_amount: Number(parsed.data.amount),
-    p_po_number: parsed.data.poNumber ?? "",
-    p_sent_back_to_procurement_date: parsed.data.sentBackDate || null,
-    p_remarks: parsed.data.remarks ?? "",
-    p_status: parsed.data.status,
-    p_items: parsed.data.items.map((item) => ({
-      inventory_item_id: item.inventoryItemId,
-      quantity_received: Number(item.quantity),
-      unit: item.unit,
-      unit_cost: Number(item.unitCost),
-    })),
-  });
-  if (error || !grnId) return { ok: false, message: `Could not receive goods${error?.code ? ` (${error.code})` : ""}.` };
+  const { data: grn, error } = await supabase.from("store_grns").insert({
+    invoice_received_date: parsed.data.invoiceReceivedDate,
+    department_id: parsed.data.departmentId ?? null,
+    purchase_requisition_id: parsed.data.purchaseRequisitionId ?? null,
+    grn_type: parsed.data.grnType,
+    grn_number: parsed.data.grnNumber ?? null,
+    amount: Number(parsed.data.amount),
+    items_description: parsed.data.itemsDescription,
+    po_number: parsed.data.poNumber ?? null,
+    sent_back_to_procurement_date: parsed.data.sentBackDate || null,
+    remarks: parsed.data.remarks ?? null,
+    created_by: actor.id,
+  }).select("id").single();
+  if (error || !grn) {
+    return { ok: false, message: `Could not record the GRN${error?.code ? ` (${error.code})` : "."}` };
+  }
 
   await writeAuditLog({
     actorId: actor.id,
     actorRole: actor.role,
     action: "store_grn_received",
     entityType: "store_grns",
-    entityId: grnId,
-    newValue: { invoice_received_date: parsed.data.invoiceReceivedDate, amount: parsed.data.amount },
+    entityId: grn.id,
+    newValue: {
+      invoice_received_date: parsed.data.invoiceReceivedDate,
+      grn_number: parsed.data.grnNumber ?? null,
+      amount: parsed.data.amount,
+      purchase_requisition_id: parsed.data.purchaseRequisitionId ?? null,
+    },
   });
   revalidatePath("/store");
-  return { ok: true, message: "Goods received and inventory updated." };
+  return { ok: true, message: "GRN recorded; inventory was not changed." };
 }
 
 export async function createStoreIssueAction(

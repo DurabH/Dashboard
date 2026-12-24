@@ -146,7 +146,7 @@ export function RevolvingFundView({ data }: { data: RevolvingFundData }) {
 
       {!data.error && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium uppercase text-slate-500">
                 Authorized fund allocation
@@ -165,10 +165,18 @@ export function RevolvingFundView({ data }: { data: RevolvingFundData }) {
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium uppercase text-slate-500">
-                Expenses recorded / reimbursed
+                Expenses recorded
               </p>
-              <p className="mt-1.5 text-sm font-semibold text-slate-900">
-                {formatMoney(data.totalExpenses)} / {formatMoney(data.totalReimbursed)}
+              <p className="mt-1.5 text-xl font-semibold text-slate-900">
+                {formatMoney(data.totalExpenses)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-xs font-medium uppercase text-slate-500">
+                Reimbursed by Finance
+              </p>
+              <p className="mt-1.5 text-xl font-semibold text-slate-900">
+                {formatMoney(data.totalReimbursed)}
               </p>
             </div>
           </div>

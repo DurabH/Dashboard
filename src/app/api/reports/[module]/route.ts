@@ -47,7 +47,10 @@ export async function GET(
 
   const definition = MODULE_DEFINITIONS[moduleKey];
   const pdf = new jsPDF({
-    orientation: moduleKey === "petty-cash" ? "landscape" : "portrait",
+    orientation:
+      moduleKey === "petty-cash" || moduleKey === "store"
+        ? "landscape"
+        : "portrait",
     unit: "mm",
     format: "a4",
   });
@@ -278,6 +281,10 @@ export async function GET(
     });
   } else if (moduleKey === "store") {
     const data = await getStoreData();
+    if (data.error) {
+      return NextResponse.json({ error: data.error }, { status: 500 });
+    }
+
     const requests = data.requests.filter(
       (row) => row.requestDate >= from && row.requestDate <= to
     );
@@ -287,21 +294,18 @@ export async function GET(
     const grns = data.grns.filter(
       (row) => row.invoiceReceivedDate >= from && row.invoiceReceivedDate <= to
     );
-    const issues = data.issues.filter(
-      (row) => row.issueDate >= from && row.issueDate <= to
-    );
-
-    drawSection(`Item Requests (${requests.length})`);
+    drawSection(`Department Requests (${requests.length})`);
     autoTable(pdf, {
       ...tableTheme,
       startY,
-      head: [["Date", "Reference", "Department", "Requested By", "Status"]],
+      head: [["Date", "Dashboard Ref", "Department", "Requested By", "Items", "Physical Issue"]],
       body: requests.map((row) => [
         row.requestDate,
         row.referenceNo,
         row.departmentName ?? "-",
         row.requestedBy,
-        row.status,
+        row.items.map((item) => `${item.itemName}: ${item.quantity} ${item.unit}`).join("; "),
+        row.physicalIssueStatus.replaceAll("_", " "),
       ]),
     });
     startY = (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
@@ -312,14 +316,18 @@ export async function GET(
     autoTable(pdf, {
       ...tableTheme,
       startY,
-      head: [["Date", "Reference", "Department", "PR Number", "Amount", "Status"]],
+      head: [["Date", "Dashboard Ref", "Department", "Cost Center", "GL", "Items", "Amount", "PR Number", "Sent Back", "Remarks"]],
       body: prs.map((row) => [
         row.demandReceivedDate,
         row.referenceNo,
         row.departmentName ?? "-",
-        row.prNumber ?? "-",
+        row.costCenterCode ?? "-",
+        row.glAccount ?? "-",
+        row.itemsDescription ?? "-",
         `PKR ${row.amount.toFixed(2)}`,
-        row.status,
+        row.prNumber ?? "-",
+        row.sentBackDate ?? "-",
+        row.remarks ?? "-",
       ]),
     });
     startY = (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
@@ -330,32 +338,18 @@ export async function GET(
     autoTable(pdf, {
       ...tableTheme,
       startY,
-      head: [["Date", "Reference", "Department", "GRN Number", "PO Number", "Amount", "Status"]],
+      head: [["Date", "Dashboard Ref", "Department", "Type", "Items", "GRN Number", "Amount", "PO Number", "Related PR", "Sent Back", "Remarks"]],
       body: grns.map((row) => [
         row.invoiceReceivedDate,
         row.referenceNo,
         row.departmentName ?? "-",
+        row.grnType,
+        row.itemsDescription ?? "-",
         row.grnNumber ?? "-",
-        row.poNumber ?? "-",
         `PKR ${row.amount.toFixed(2)}`,
-        row.status,
-      ]),
-    });
-    startY = (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
-      ? (pdf as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable!.finalY + 10
-      : startY + 10;
-
-    drawSection(`Stock Issues (${issues.length})`);
-    autoTable(pdf, {
-      ...tableTheme,
-      startY,
-      head: [["Date", "Reference", "Department", "Issued To", "Item Lines", "Remarks"]],
-      body: issues.map((row) => [
-        row.issueDate,
-        row.referenceNo,
-        row.departmentName ?? "-",
-        row.issuedTo,
-        String(row.quantityCount),
+        row.poNumber ?? "-",
+        row.linkedPRNumber ?? "-",
+        row.sentBackDate ?? "-",
         row.remarks ?? "-",
       ]),
     });

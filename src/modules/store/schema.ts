@@ -10,6 +10,19 @@ export const STORE_REQUEST_STATUSES = [
 ] as const;
 export type StoreRequestStatus = (typeof STORE_REQUEST_STATUSES)[number];
 
+export const STORE_PHYSICAL_ISSUE_STATUSES = [
+  "not_issued",
+  "partially_issued",
+  "issued",
+] as const;
+export type StorePhysicalIssueStatus = (typeof STORE_PHYSICAL_ISSUE_STATUSES)[number];
+
+export const STORE_PHYSICAL_ISSUE_STATUS_LABELS: Record<StorePhysicalIssueStatus, string> = {
+  not_issued: "Not issued",
+  partially_issued: "Partially issued",
+  issued: "Issued",
+};
+
 export const STORE_REQUEST_STATUS_LABELS: Record<StoreRequestStatus, string> = {
   open: "Open",
   stock_available: "Stock Available",
@@ -50,16 +63,18 @@ const nonNegativeAmount = z
   .regex(/^\d+(\.\d{1,2})?$/, "Enter an amount with up to 2 decimal places.")
   .refine((value) => Number(value) >= 0, "Amount cannot be negative.");
 
+const unitOfMeasure = z.string().trim().min(1).max(40);
+
 export const createStoreInventoryItemSchema = z.object({
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().max(120).optional(),
-  unit: z.string().trim().min(1).max(40),
+  unit: unitOfMeasure,
   reorderLevel: nonNegativeQuantity,
 });
 
 export const createStoreRequestSchema = z.object({
   requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  departmentId: z.string().uuid().optional(),
+  departmentId: z.string().uuid(),
   costCenterId: z.string().uuid().optional(),
   requestedBy: z.string().trim().min(2).max(120),
   remarks: z.string().trim().max(500).optional(),
@@ -67,42 +82,38 @@ export const createStoreRequestSchema = z.object({
     inventoryItemId: z.string().uuid().optional(),
     itemName: z.string().trim().min(2).max(160),
     quantity: positiveQuantity,
-    unit: z.string().trim().min(1).max(40),
+    unit: unitOfMeasure,
   })).min(1),
 });
 
 export const createStorePRSchema = z.object({
   demandReceivedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  departmentId: z.string().uuid().optional(),
-  costCenterId: z.string().uuid().optional(),
+  departmentId: z.string().uuid(),
+  costCenterCode: z.string().trim().max(80).optional(),
   glAccount: z.string().trim().max(80).optional(),
   prNumber: z.string().trim().max(80).optional(),
+  itemsDescription: z.string().trim().min(2).max(2000),
+  amount: nonNegativeAmount,
   sentBackDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   remarks: z.string().trim().max(500).optional(),
-  items: z.array(z.object({
-    itemName: z.string().trim().min(2).max(160),
-    quantity: positiveQuantity,
-    unit: z.string().trim().min(1).max(40),
-    amount: nonNegativeAmount,
-  })).min(1),
 });
 
 export const createStoreGRNSchema = z.object({
   invoiceReceivedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   departmentId: z.string().uuid().optional(),
+  purchaseRequisitionId: z.string().uuid().optional(),
   grnType: z.string().trim().min(1).max(80).default("goods"),
   grnNumber: z.string().trim().max(80).optional(),
   amount: nonNegativeAmount,
+  itemsDescription: z.string().trim().min(2).max(2000),
   poNumber: z.string().trim().max(80).optional(),
   sentBackDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   remarks: z.string().trim().max(500).optional(),
-  status: z.enum(STORE_GRN_STATUSES),
-  items: z.array(z.object({
-    inventoryItemId: z.string().uuid(),
-    quantity: positiveQuantity,
-    unit: z.string().trim().min(1).max(40),
-    unitCost: nonNegativeAmount,
-  })).min(1),
+});
+
+export const updateStorePhysicalIssueStatusSchema = z.object({
+  requestId: z.string().uuid(),
+  issueStatus: z.enum(STORE_PHYSICAL_ISSUE_STATUSES),
 });
 
 export const createStoreIssueSchema = z.object({
@@ -114,5 +125,5 @@ export const createStoreIssueSchema = z.object({
   remarks: z.string().trim().max(500).optional(),
   inventoryItemId: z.string().uuid(),
   quantity: positiveQuantity,
-  unit: z.string().trim().min(1).max(40),
+  unit: unitOfMeasure,
 });
