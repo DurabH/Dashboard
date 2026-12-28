@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import { useDashboard } from "@/shared/components/DashboardContext";
 import { cn, formatDatePK, getDatePresetBounds } from "@/shared/lib/format";
-import { canWriteRecords } from "@/shared/types/roles";
 import type { StoreData } from "@/modules/store/queries";
+import { canWriteStore } from "@/modules/store/permissions";
+import { DemandPdfManager } from "@/modules/store/components/DemandPdfManager";
 import {
   STORE_PHYSICAL_ISSUE_STATUS_LABELS,
   type StorePhysicalIssueStatus,
@@ -116,11 +117,7 @@ function formatMoney(value: number): string {
 
 export function StoreView({ data, today }: { data: StoreData; today: string }) {
   const { user, datePreset, customRange, searchQuery } = useDashboard();
-  const canWrite =
-    user.role === "developer" ||
-    (user.role === "employee" &&
-      user.assignedModule === "store" &&
-      canWriteRecords("employee", user.canWriteOwnModule));
+  const canWrite = canWriteStore(user);
   const [tab, setTab] = useState<"requests" | "pr" | "grn">("requests");
   const [requestState, requestAction, requestPending] = useActionState(
     createStoreRequestAction,
@@ -147,7 +144,9 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     (!q ||
       item.referenceNo.toLowerCase().includes(q) ||
       item.requestedBy.toLowerCase().includes(q) ||
+      item.sourceRequestNumber?.toLowerCase().includes(q) ||
       item.departmentName?.toLowerCase().includes(q) ||
+      item.locationDepartment?.toLowerCase().includes(q) ||
       item.items.some((line) => line.itemName.toLowerCase().includes(q)))
   );
   const visiblePRs = data.prs.filter((item) =>
@@ -251,6 +250,16 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
             physically issued the requested items. Changing issue status does not
             adjust inventory.
           </p>
+          {data.demandImportsError && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {data.demandImportsError}
+            </div>
+          )}
+          <DemandPdfManager
+            imports={data.demandImports}
+            user={user}
+            canWrite={canWrite}
+          />
           {canWrite && (
             <form
               action={(formData) => {
@@ -308,9 +317,11 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Dashboard ref / date</th>
-                  <th>Department</th>
+                  <th>Demand form / approvals</th>
+                  <th>Location / department</th>
                   <th>Requested by</th>
                   <th>Items</th>
+                  <th>Original PDF</th>
                   <th>Physical issue status</th>
                 </tr>
               </thead>
@@ -321,12 +332,50 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
                       <strong>{item.referenceNo}</strong><br />
                       {formatDatePK(item.requestDate)}
                     </td>
-                    <td>{item.departmentName ?? "—"}</td>
+                    <td>
+                      {item.sourceRequestNumber ?? "—"}<br />
+                      <span className="text-xs text-slate-500">
+                        Approvals: {item.approvalProgress}/5
+                      </span>
+                    </td>
+                    <td>{item.locationDepartment ?? item.departmentName ?? "—"}</td>
                     <td>{item.requestedBy}</td>
                     <td>
-                      {item.items.map((line) =>
-                        `${line.itemName}: ${formatQuantity(line.quantity)} ${line.unit}`
-                      ).join("; ")}
+                      {item.items.map((line) => {
+                        const details = [
+                          line.estimatedCost === null ? "" : `Estimated cost ${formatMoney(line.estimatedCost)}`,
+                          line.budgetHead ? `Budget head ${line.budgetHead}` : "",
+                          line.availableBudget ? `Available ${line.availableBudget}` : "",
+                          line.budgetType,
+                        ].filter(Boolean);
+
+                        return (
+                          <div key={line.id} className="mb-2 last:mb-0">
+                            <div>
+                              {line.itemName}: {formatQuantity(line.quantity)} {line.unit}
+                            </div>
+                            {details.length > 0 && (
+                              <div className="text-xs text-slate-500">
+                                {details.join(" · ")}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </td>
+                    <td>
+                      {item.sourcePdf ? (
+                        <a
+                          href={`/api/store/demand-files/${item.sourcePdf.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[#0F2942] underline"
+                        >
+                          View PDF
+                        </a>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="pr-3">
                       {canWrite && item.status !== "cancelled" ? (

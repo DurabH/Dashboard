@@ -5,6 +5,11 @@ import type {
   StorePRStatus,
   StoreRequestStatus,
 } from "@/modules/store/schema";
+import {
+  demandPdfDraftSchema,
+  emptyDemandPdfDraft,
+  type DemandPdfDraft,
+} from "@/modules/store/demand-pdf";
 
 export interface StoreOption {
   id: string;
@@ -16,16 +21,46 @@ export interface StoreRequest {
   referenceNo: string;
   requestDate: string;
   departmentName: string | null;
+  locationDepartment: string | null;
   requestedBy: string;
+  sourceRequestNumber: string | null;
+  designation: string | null;
+  deliveryServiceDate: string | null;
+  approvalProgress: number;
   remarks: string | null;
   status: StoreRequestStatus;
   physicalIssueStatus: StorePhysicalIssueStatus;
+  sourcePdf: { id: string; fileName: string } | null;
   items: Array<{
     id: string;
     itemName: string;
     quantity: number;
     unit: string;
+    estimatedCost: number | null;
+    budgetHead: string | null;
+    availableBudget: string | null;
+    budgetType: string | null;
   }>;
+}
+
+export type StoreDemandImportStatus =
+  | "uploading"
+  | "needs_review"
+  | "confirmed"
+  | "failed"
+  | "cancelled";
+
+export interface StoreDemandImport {
+  id: string;
+  fileName: string;
+  status: StoreDemandImportStatus;
+  extractedData: DemandPdfDraft;
+  extractionWarning: string | null;
+  uploadError: string | null;
+  uploadedBy: string;
+  confirmedRequestId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface StorePR {
@@ -61,6 +96,8 @@ export interface StoreGRN {
 
 export interface StoreData {
   requests: StoreRequest[];
+  demandImports: StoreDemandImport[];
+  demandImportsError: string | null;
   prs: StorePR[];
   grns: StoreGRN[];
   departments: StoreOption[];
@@ -77,6 +114,8 @@ export async function getStoreData(): Promise<StoreData> {
     inventoryResult,
     requestsResult,
     requestItemsResult,
+    demandImportsResult,
+    confirmedDemandPdfsResult,
     prsResult,
     prItemsResult,
     grnsResult,
@@ -86,10 +125,19 @@ export async function getStoreData(): Promise<StoreData> {
   ] = await Promise.all([
     supabase.from("store_inventory_items").select("id, name, unit"),
     supabase.from("store_requests")
-      .select("id, reference_no, request_date, department_id, requested_by, remarks, status, physical_issue_status")
+      .select("id, reference_no, request_date, department_id, requested_by, remarks, status, physical_issue_status, source_request_number, designation, delivery_service_date, location_department, approval_progress")
       .order("request_date", { ascending: false }),
     supabase.from("store_request_items")
-      .select("id, request_id, item_name, quantity, unit"),
+      .select("id, request_id, item_name, quantity, unit, estimated_cost, budget_head, available_budget, budget_type"),
+    supabase.from("store_demand_imports")
+      .select("id, source_file_name, status, extracted_data, extraction_warning, upload_error, uploaded_by, confirmed_request_id, created_at, updated_at")
+      .neq("status", "confirmed")
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase.from("store_demand_imports")
+      .select("id, source_file_name, confirmed_request_id")
+      .eq("status", "confirmed"),
     supabase.from("store_purchase_requisitions")
       .select("id, reference_no, demand_received_date, department_id, cost_center_id, pr_cost_center_code, gl_account, items_description, amount, pr_number, sent_back_to_procurement_date, remarks, status")
       .order("demand_received_date", { ascending: false }),
@@ -116,10 +164,12 @@ export async function getStoreData(): Promise<StoreData> {
   if (results.some((result) => result.error)) {
     return {
       requests: [],
+      demandImports: [],
+      demandImportsError: null,
       prs: [],
       grns: [],
       departments: departmentsResult.data ?? [],
-      error: "Could not load Store registers. Confirm migrations 0006_store.sql and 0010_store_procurement_registers.sql have been run in Supabase.",
+      error: "Could not load Store registers. Confirm migrations 0006_store.sql, 0010_store_procurement_registers.sql, and 0016_store_demand_documents.sql have been run in Supabase.",
     };
   }
 
@@ -141,9 +191,43 @@ export async function getStoreData(): Promise<StoreData> {
       itemName: row.item_name,
       quantity: numberValue(row.quantity),
       unit: row.unit,
+      estimatedCost: row.estimated_cost === null ? null : numberValue(row.estimated_cost),
+      budgetHead: row.budget_head,
+      availableBudget: row.available_budget,
+      budgetType: row.budget_type,
     });
     itemsByRequest.set(row.request_id, items);
   }
+
+  const demandImports: StoreDemandImport[] = (demandImportsResult.data ?? []).map((row) => {
+    const parsedDraft = demandPdfDraftSchema.safeParse(row.extracted_data);
+    if (!parsedDraft.success) {
+      console.error("Stored Store demand PDF review data is invalid:", {
+        importId: row.id,
+      });
+    }
+    return {
+      id: row.id,
+      fileName: row.source_file_name,
+      status: row.status,
+      extractedData: parsedDraft.success ? parsedDraft.data : emptyDemandPdfDraft(),
+      extractionWarning: parsedDraft.success
+        ? row.extraction_warning
+        : row.extraction_warning ?? "Stored review data could not be read. Complete the form manually.",
+      uploadError: row.upload_error,
+      uploadedBy: row.uploaded_by,
+      confirmedRequestId: row.confirmed_request_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  });
+  const demandPdfByRequest = new Map(
+    (confirmedDemandPdfsResult.data ?? []).flatMap((item) =>
+      item.confirmed_request_id
+        ? [[item.confirmed_request_id, { id: item.id, fileName: item.source_file_name }] as const]
+        : []
+    )
+  );
 
   const legacyPRItems = new Map<string, string[]>();
   const legacyPRAmounts = new Map<string, number>();
@@ -182,12 +266,22 @@ export async function getStoreData(): Promise<StoreData> {
       referenceNo: row.reference_no,
       requestDate: row.request_date,
       departmentName: row.department_id ? departments.get(row.department_id) ?? null : null,
+      locationDepartment: row.location_department,
       requestedBy: row.requested_by,
+      sourceRequestNumber: row.source_request_number,
+      designation: row.designation,
+      deliveryServiceDate: row.delivery_service_date,
+      approvalProgress: row.approval_progress,
       remarks: row.remarks,
       status: row.status,
       physicalIssueStatus: row.physical_issue_status,
+      sourcePdf: demandPdfByRequest.get(row.id) ?? null,
       items: itemsByRequest.get(row.id) ?? [],
     })),
+    demandImports,
+    demandImportsError: demandImportsResult.error || confirmedDemandPdfsResult.error
+      ? "Could not load demand PDF records. Confirm migration 0016_store_demand_documents.sql has been applied."
+      : null,
     prs: (prsResult.data ?? []).map((row) => ({
       id: row.id,
       referenceNo: row.reference_no,

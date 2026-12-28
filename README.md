@@ -16,7 +16,7 @@ The repository is private and contains the dashboard application source code. [D
 - [Environment variables](#environment-variables)
 - [Database setup](#database-setup)
 - [Available commands](#available-commands)
-- [Google Drive storage](#google-drive-storage)
+- [Private Cloudinary storage](#private-cloudinary-storage)
 - [Security](#security)
 - [Data rules](#data-rules)
 - [Exports and reporting](#exports-and-reporting)
@@ -95,6 +95,9 @@ Employee: **Shakeel Ahmed**
 
 - Inventory item and reorder-level tracking
 - Department item requests
+- Demand PDF upload, text extraction, editable review, and approval progress
+- Cancel active uploads or unconfirmed demand drafts while retaining uploaded originals for audit
+- Private original PDFs viewable in the dashboard by the uploader, Manager, Deputy Manager, and Developer/owner
 - Purchase Requisitions (PR)
 - Goods Received Notes (GRN)
 - Partial delivery status
@@ -105,6 +108,8 @@ Employee: **Shakeel Ahmed**
 - PR, GRN, and issue reference numbers
 - Department and cost-center information
 - Date presets and search filtering
+
+Confirming a demand PDF creates a department request only; it does not change inventory or the PR/GRN registers.
 
 Store stock-receipt and stock-issue operations use atomic PostgreSQL functions:
 
@@ -130,9 +135,8 @@ The following modules are not implemented yet:
 - Management-wide analytics
 - Employee performance indicators
 - Room booking calendar
-- Google Drive integration
 - Excel import
-- OCR and document text extraction
+- OCR for image-only PDFs
 - Automated notifications
 
 ## Access model
@@ -145,6 +149,8 @@ The following modules are not implemented yet:
 | Operational Employee | Read-only access to their own module, except Dispatch employees can enter and update Dispatch records |
 
 Operational employees cannot see another employee's module data. If a record links across modules, the dashboard directs the employee to the relevant module owner instead of exposing unrelated data.
+
+For Store demand PDFs, only the uploader, Manager, Deputy Manager, and Developer/project owner can view the original through the dashboard. This document-specific rule is enforced by Row Level Security and the server download route.
 
 Sensitive salary and restricted financial records must remain limited to authorized management and the developer.
 
@@ -225,6 +231,8 @@ supabase/migrations/
   0013_dispatch_incoming_tracking_required.sql
   0014_dispatch_tracking_unique.sql
   0015_dispatch_outgoing_receipt.sql
+  0016_store_demand_documents.sql
+  0017_store_demand_import_cancellation.sql
 ```
 
 Migration rules:
@@ -266,21 +274,25 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 ```
 
-Never commit `.env.local`, the Supabase service-role key, Google credentials, or passwords.
+Never commit `.env.local`, the Supabase service-role key, Cloudinary credentials, or passwords.
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: browser-safe public Supabase key
 - `SUPABASE_SERVICE_ROLE_KEY`: privileged server-only key
 - `NEXT_PUBLIC_APP_URL`: application URL
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: server-only Cloudinary credentials for private document uploads
 
 The service-role key must only be used in validated server-side administrative operations. It must never be imported into client components or exposed through `NEXT_PUBLIC_*`.
 
 ## Database setup
 
 Run unapplied migrations in the Supabase SQL Editor, in numeric order. The current
-Dispatch requires migrations `0011` through `0015` after the earlier migrations.
+Dispatch requires migrations `0011` through `0015` after the earlier migrations. Store demand PDF intake requires `0016_store_demand_documents.sql`; cancellation controls additionally require `0017_store_demand_import_cancellation.sql`.
 
 The first four migrations are implemented as foundational database steps. Confirm application status in [Documentation.md](./Documentation.md) before making assumptions about live Supabase deployment.
 
@@ -324,23 +336,17 @@ Run the production build:
 npm.cmd run start
 ```
 
-## Google Drive storage
+## Private Cloudinary storage
 
-Google Drive is planned as document storage for original files, while Supabase stores structured record metadata and file IDs.
+Demand PDFs are uploaded to Cloudinary as authenticated assets in the `Demands` Asset Folder. Their stable public IDs use the `demands/` prefix; Supabase stores those IDs and structured record metadata, not a public file URL. The dashboard checks the signed-in profile before proxying a PDF to the browser.
 
-Planned uses include:
+For Store demand PDFs, only the uploader, Manager, Deputy Manager, and Developer can view the original through the dashboard. Manager maps to the owner's “Admin” label; Developer is the project owner. Staff do not receive Cloudinary credentials or direct Cloudinary URLs.
 
-- Maintenance bills and invoices
-- Store PR and GRN documents
-- Dispatch letters and proof of delivery
-- Finance invoices and utility bills
-- Petty-cash receipts
-- Restricted salary and payment documents
-- Filtered exports and complete archive packages
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `.env.local` after creating a Cloudinary account. These values are server-only and must never be committed or sent in chat.
 
-For university ownership and transferability, a Google Shared Drive under an institutional account is preferred to a personal account. Drive account type, permissions, retention periods, and the official source of truth remain configuration decisions requiring university approval.
+Cloudinary's free plan blocks PDF delivery by default. If using a free account, enable **Allow delivery of PDF and ZIP files** in the product environment's Security settings. Review the current plan's storage and delivery limits before operational use.
 
-Google Drive integration is not implemented yet. When implemented, private files will be served through the backend after authorization checks rather than through public shared links.
+Demand PDFs use free PDF text extraction, and an uploader can retry extraction from the stored original if it fails. Image-only/scanned PDFs are not OCR-processed yet and must be completed manually in the review form. The existing Google Drive `Demands` folder is not used by this integration.
 
 ## Security
 
@@ -358,12 +364,13 @@ Planned and partially implemented security controls include:
 - Protected developer profile database triggers
 - No service-role key in browser code
 - Private dashboard pages
+- Demand PDF assets use Cloudinary's authenticated delivery type and are streamed through a server route that checks uploader/management access; direct Cloudinary URLs are not returned to staff
 
 Remaining pre-production security work includes:
 
 - Password reset and password-change flows
 - Login rate limiting
-- Secure document upload and download checks
+- Extend secure upload/download checks to other document modules
 - Security headers
 - Key rotation procedures
 - Tested database and document backup restoration
@@ -412,14 +419,15 @@ Export functionality is not currently implemented. Management module reporting i
 - Maintenance completed-work records
 - Store and inventory module
 - Store migration `0006_store.sql` run successfully in Supabase
-- TypeScript, ESLint, and production build validation
+- Store demand PDF intake is configured; cancellation migration `0017_store_demand_import_cancellation.sql` and full workflow smoke testing are pending
+- TypeScript, targeted ESLint, and production build validation
 
 ### Pending operational setup
 
 - Run `0005_maintenance_work_logs.sql` in Supabase if it has not been applied
 - Smoke-test Maintenance with made-up data
 - Smoke-test Store with made-up data
-- Confirm the Store approval stages
+- Confirm whether a formal Store approval workflow is required; demand-form progress is recorded separately from approval actions
 - Confirm complaint tracking and work assignment for Maintenance
 
 ### Not implemented yet
@@ -429,7 +437,8 @@ Export functionality is not currently implemented. Management module reporting i
 - Technical
 - Management overview charts
 - Employee exports
-- Google Drive
+- Cloudinary PDF-delivery verification and live upload smoke test
+- OCR for image-only PDFs
 - Password reset
 - Login rate limiting
 - Security headers
@@ -450,7 +459,7 @@ The confirmed build sequence is:
 7. Technical
 8. Management filtered exports and analytics
 9. Employee self-entry
-10. Google Drive document integration
+10. OCR for image-only PDFs and confirm production document-retention rules
 11. Room booking calendar
 12. Pre-production hardening
 
@@ -461,14 +470,14 @@ The university owns the records and must be able to transfer them to an authoriz
 Backups must cover:
 
 - Supabase database
-- Google Drive documents
+- Cloudinary documents
 - Configuration and environment variable inventory
 - Migration history
 - Export archives
 
 Database restore and document restore must be tested. A deployment rollback plan is required before production use.
 
-The free Supabase or hosting tiers are suitable for development but must be reviewed before real operational use.
+The free Supabase, Cloudinary, or hosting tiers are suitable for development but must be reviewed before real operational use.
 
 ## Repository structure
 
@@ -506,7 +515,7 @@ The free Supabase or hosting tiers are suitable for development but must be revi
 ## Important limitations
 
 - This is a development dashboard unless deployed with production credentials and tested backups.
-- Google Drive integration is documented but not implemented.
+- Demand PDF intake is implemented; migration `0017_store_demand_import_cancellation.sql` is required for Cancel controls, and Cloudinary delivery still needs a live smoke test.
 - Direct SAP integration is out of scope.
 - Not every planned operational module is currently available.
 - Formal approval stages for Store and some work processes remain open.

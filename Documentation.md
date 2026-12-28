@@ -1,5 +1,5 @@
 # Administration Department Dashboard: Project Documentation
-Riphah International University, Pakistan. Version 0.3, 22 December 2026.
+Riphah International University, Pakistan. Version 0.4, 28 December 2026.
 
 This is the single source of truth for the project. Labels used:
 - `[Confirmed]`: stated by the project owner.
@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Apply Store migrations `0009_store_initial_departments.sql` and `0010_store_procurement_registers.sql` in order, then smoke-test the redesigned Store registers with controlled data.
+**Next task:** See Section 17 for current status. Apply `0017_store_demand_import_cancellation.sql`, diagnose the PDF extraction retry, confirm Cloudinary PDF delivery settings, then smoke-test demand upload, review, cancellation, and permissions.
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -65,6 +65,7 @@ Current register workflow `[Implemented]`:
 3. Record PR details in the PR Initiating register.
 4. Record GRN details in the GRN register and optionally link the GRN to its PR.
 5. Keep existing inventory data, but do not use this workflow to change stock quantities.
+6. Upload a demand PDF to Cloudinary, review/edit its extracted fields, manually select approval progress from 0–5, and confirm the draft before it becomes a department request. The source PDF is visible only to its uploader, Manager, Deputy Manager, and Developer/owner through the dashboard.
 
 Current records (`Daily SAP Processing.xlsx`):
 - Department request: request date, department, item, quantity, unit, and physical issue status.
@@ -72,7 +73,7 @@ Current records (`Daily SAP Processing.xlsx`):
 - GRN: invoice received date, department, GRN type, items, GRN number, amount, PO number, date sent back to Procurement, remarks, and optional linked PR.
 
 Future scope `[Proposed]`: Complete the Store workflow with inventory balances, stock checks, receipts, partial deliveries, and stock issue transactions, linking requests, PRs, POs, GRNs, inventory, and issues.
-`[Open]`: Approval stages, stock transaction rules, meaning of "reconciled", and which values come from SAP.
+`[Open]`: Formal approval actions, stock transaction rules, meaning of "reconciled", and which values come from SAP. The demand form's 0–5 approval value is progress tracking only.
 
 ### 4.2 Abdul Rehman: Dispatch Assistant
 Work `[Confirmed]`: Records outgoing and incoming letters, envelopes, and parcels, tracking numbers, sender, recipient, department, destination, receiver, and delivery details.
@@ -160,7 +161,7 @@ Clean SaaS-style admin interface: left sidebar; top bar with title, search, date
 - `[Proposed]` First come, first served (FCFS) baseline, with manager override and a written reason. Approved bookings can never overlap. Pending requests show as tentative. Shortest-job-first (SJF) scheduling is not recommended. Minimal error logging.
 
 ### Others, not committed
-Excel import, document text extraction, automated reports, notifications, advanced analytics, new modules.
+Excel import, OCR for image-only PDFs, automated reports, notifications, advanced analytics, new modules.
 
 ## 8. Technology
 Preferred, to be checked during architecture `[Proposed]`:
@@ -170,7 +171,9 @@ Preferred, to be checked during architecture `[Proposed]`:
 - Later if needed: ExcelJS or SheetJS, PDF.js, Tesseract OCR.
 
 Architecture `[Confirmed preference]`: One modular monolithic application, no microservices.
-Document storage: Originals in Google Drive (about 100 GB on a university-provided account) behind a storage adapter, with file IDs and details in the database. University permission, ownership, and account type are `[Open]`. A university Shared Drive is preferred `[Proposed]`.
+Document storage `[Confirmed, 28 December 2026]`: Use Cloudinary for dashboard file uploads. Demand PDFs are stored as authenticated assets in the Cloudinary `Demands` Asset Folder, with stable public IDs under `demands/`. Supabase stores the Cloudinary asset ID and record metadata, not a public URL. Files are served through a dashboard endpoint that checks the uploader, Manager (the owner's “Admin”), Deputy Manager, or Developer/project owner on every view. Cloudinary credentials are server-only; staff do not receive direct Cloudinary access. The previously created Google Drive `Demands` folder is not used by this integration.
+
+Cloudinary credentials have been added locally; never send or commit these values. Verify that PDF delivery is enabled in the product environment's Security settings. Cloudinary's free plan blocks PDF delivery by default, so delivery must be enabled or the account must use a plan that permits it.
 
 ## 9. Code Structure and Quality
 `[Confirmed]`: Files and folders must be clean, clearly separated, and understandable to any future programmer. One repository.
@@ -232,7 +235,9 @@ Rules `[Proposed]`:
 - No secrets or service-role key in frontend code. `.env*` is ignored by Git, except `.env.example`.
 - Input validation, rate limiting, secure uploads, private documents, security headers, audit logs.
 - `[Proposed]` Normal requests use the signed-in user's identity so that Row Level Security applies. The service-role key is only for limited administrative tasks.
-- `[Proposed]` Documents are served through the backend after a permission check, never through public links.
+- `[Confirmed]` Store demand PDFs are uploaded as authenticated Cloudinary assets and served through a backend route after checking uploader/management access. No direct Cloudinary URL is exposed to staff.
+- `[Confirmed]` Uploader or Developer can cancel an unconfirmed demand draft; its original PDF and audit history are retained. Confirmed requests are outside this cancellation action.
+- `[Confirmed]` The Cloudinary API secret remains server-side; eligible staff view demand PDFs only through the dashboard.
 
 ## 12. Quality Requirements [Confirmed]
 Loading, skeleton, and empty states; clear errors; form validation; custom 404; Privacy Policy and Terms pages; analytics, error tracking, and monitoring without sensitive data; pagination; indexes; no N+1 queries; sensible caching; lazy loading; optimistic updates only with error recovery. Private pages are not indexed by search engines.
@@ -263,7 +268,7 @@ Still open (to confirm when reaching the relevant step):
 1. What are the exact fields/steps needed for salary and utility records when building Finance? (Q3)
 2. Which KPI numbers do managers want to see first on the overview? (Q7)
 3. Will old Excel data be imported, or will records start from a cut-off date? (Q9)
-4. What hosting, Google Drive storage, and retention rules does the university require? (Q10)
+4. What hosting, Cloudinary plan, and document-retention rules does the university require? (Q10)
 5. Which system is the official record when this dashboard and SAP or Excel disagree? (Q11)
 
 ## 16. Order of Work
@@ -313,7 +318,7 @@ Still open (to confirm when reaching the relevant step):
   - PR cost center and GL values are recorded as spreadsheet-style codes/text. GRN and PR item descriptions and amounts are stored directly on their register records; old child-item records remain available for historical display.
   - Migrations `0009_store_initial_departments.sql` and `0010_store_procurement_registers.sql` are applied in Supabase and their effects were verified. Migration 0009 seeds FC, Islamic, and DELL in the shared department list; further departments can be added under Management > Lists. Migration 0010 adds the register fields and manual physical-issue status.
   - Formal approval stages remain open for later implementation.
-- **Phase 2 — Dispatch and Mail (`typecheck`, changed-file lint, and production build passed; migrations 0011–0013 applied and verified; migrations 0014–0015 and live smoke test pending):**
+- **Phase 2 — Dispatch and Mail (`typecheck`, changed-file lint, and production build passed; migrations 0011–0015 applied and verified; live workflow smoke test completed):**
   - Incoming and outgoing registers capture the documented letter, envelope, parcel, and other-item fields. Tracking numbers are optional; blank values and “By Hand” may repeat, but real tracking numbers are globally unique.
   - Incoming records start as pending handoff. On confirmation, the assigned Dispatch employee records the actual recipient and date plus an optional signature/received mark; the update is audited.
   - Outgoing records start as pending receipt. The assigned Dispatch employee later records who received the mail and the actual receipt date; this confirmation is audited.
@@ -323,12 +328,19 @@ Still open (to confirm when reaching the relevant step):
   - Migration `0014_dispatch_tracking_unique.sql` allows missing tracking numbers and repeated “By Hand” values while enforcing global uniqueness for real tracking numbers. It refuses to apply if existing real tracking numbers are duplicated and normalizes blank values to `NULL`.
   - Migration `0015_dispatch_outgoing_receipt.sql` validates paired outgoing receipt fields and grants Dispatch writers permission to confirm outgoing receipt and update an incoming handoff signature. It stops if existing outgoing records have incomplete receipt details.
   - Subject is not part of the Dispatch application workflow; its legacy database column is retained only to preserve any existing values.
+- **Phase 2 — Store Demand PDF Intake (code implemented; migration 0016 applied; cancellation migration and live smoke tests pending):**
+  - Migration `supabase/migrations/0016_store_demand_documents.sql` stages demand PDFs separately from PR/GRN and adds the PDF form fields to department requests and item rows. Confirmation is an atomic PostgreSQL operation and never adjusts inventory.
+  - Demand PDFs are uploaded as authenticated Cloudinary assets in the `Demands` Asset Folder, with public IDs under `demands/`. Supabase stores their Cloudinary asset IDs; the dashboard proxies each view after checking that the viewer is the uploader, Manager, Deputy Manager, or Developer/owner.
+  - Text-based demand PDFs are parsed from their page layout so item descriptions and table columns are kept separate. Missing values stay blank, and incomplete rows receive a review warning. Approval progress is intentionally left unselected and must be explicitly chosen from 0–5 before confirmation. The review form keeps the source Location/Department field and does not map a separate department.
+  - Reviewers can re-extract from the stored original at any time; unsaved edits are replaced. Confirmed records keep the original PDF link in the dashboard.
+  - Image-only/scanned PDFs are not OCR-processed yet and require manual completion. Uploads are limited to 10 MB and automated extraction to 20 pages.
+  - Cloudinary credentials are configured locally; never share them. Free accounts must enable PDF delivery in Cloudinary Security settings before testing.
   - Full-repository lint still reports existing `require()` errors in `scripts/generate_project_report.js`; that unrelated script was not changed.
 - **Remaining (see Section 16 for phase scope):**
   - Owner: Smoke-test single-entry recording, date-range PDF, Excel export, Finance review, and fund replenishment in the live app. Migration 0008 and the read-only database checks are complete; use a real expense or a controlled test environment.
   - Owner: Smoke-test Department Requests, manual issue statuses, PR entries, GRN entries, and PR-to-GRN linking in a controlled test environment.
-  - Owner: Run unapplied migrations `0014_dispatch_tracking_unique.sql` and `0015_dispatch_outgoing_receipt.sql`, then smoke-test missing tracking numbers, repeated “By Hand” values, duplicate real tracking-number rejection, and incoming/outgoing receipt confirmation in a controlled test environment.
+  - Owner: Enable PDF delivery if on the free plan, apply migration `0017_store_demand_import_cancellation.sql`, diagnose extraction retry, and test upload/review/confirmation/cancellation/view access for the uploader, Manager, Deputy Manager, Developer, and an unauthorized employee.
   - Shared date filtering now supports Today, Yesterday, This Month, Last Month, and a custom from/to range. Overview employee-module buttons generate per-employee PDF reports for the active range; modules not yet implemented produce a PDF stating that no records are available.
   - Future Store scope: implement full inventory and stock workflows, including stock checks, receipt/partial-delivery transactions, and stock issue updates; current Store registers deliberately do not change inventory.
-  - Confirm the open Maintenance complaint-tracking and work-assignment requirements and Store approval stages; build the remaining operational modules (`finance`, `technical`) and complete Manager/DM filtered exports. The Finance module should focus on Adnan's separate utility-bill logbook and SAP/Excel expenditure records.
-  - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & document backups, production Supabase plan, and key rotation.
+  - Confirm the open Maintenance complaint-tracking and work-assignment requirements and any formal Store approval workflow; build the remaining operational modules (`finance`, `technical`) and complete Manager/DM filtered exports. The Finance module should focus on Adnan's separate utility-bill logbook and SAP/Excel expenditure records.
+  - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & Cloudinary document backups, production Supabase/Cloudinary plans, and key rotation. Add free local OCR for image-only PDFs if required.

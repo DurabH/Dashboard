@@ -4,24 +4,29 @@ import { revalidatePath } from "next/cache";
 import { getActiveProfile } from "@/server/auth/guards";
 import { writeAuditLog } from "@/server/audit/log";
 import { createSupabaseServerClient } from "@/server/supabase/server";
-import { canWriteRecords } from "@/shared/types/roles";
 import {
+  CloudinaryConfigurationError,
+  CloudinaryDeliveryError,
+  fetchPrivateDemandPdf,
+  MAX_DEMAND_PDF_BYTES,
+} from "@/server/storage/cloudinary";
+import {
+  confirmStoreDemandImportSchema,
+  cancelStoreDemandImportSchema,
   createStoreGRNSchema,
   createStoreInventoryItemSchema,
   createStoreIssueSchema,
   createStorePRSchema,
   createStoreRequestSchema,
+  retryStoreDemandPdfExtractionSchema,
   updateStorePhysicalIssueStatusSchema,
 } from "@/modules/store/schema";
+import { canEditDemandImport, canWriteStore } from "@/modules/store/permissions";
+import { extractDemandPdfText } from "@/modules/store/demand-pdf";
 
 export interface StoreActionState {
   ok: boolean;
   message: string;
-}
-
-function canWriteStore(role: string, assignedModule: string | null, canWriteOwn: boolean): boolean {
-  if (role === "developer") return true;
-  return role === "employee" && assignedModule === "store" && canWriteRecords("employee", canWriteOwn);
 }
 
 function optional(value: FormDataEntryValue | null): string | undefined {
@@ -42,7 +47,7 @@ export async function createStoreInventoryItemAction(
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStoreInventoryItemSchema.safeParse({
@@ -80,7 +85,7 @@ export async function createStoreRequestAction(
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStoreRequestSchema.safeParse({
@@ -126,12 +131,300 @@ export async function createStoreRequestAction(
   return { ok: true, message: "Item request recorded." };
 }
 
+export async function confirmStoreDemandImportAction(
+  formData: FormData
+): Promise<StoreActionState> {
+  const actor = await getActiveProfile();
+  if (!actor || !canWriteStore(actor)) {
+    return { ok: false, message: "You have read-only access to Store." };
+  }
+
+  const rawItems = parseItems(formData.get("items"));
+  const parsed = confirmStoreDemandImportSchema.safeParse({
+    importId: formData.get("importId"),
+    requestDate: formData.get("requestDate"),
+    requestedBy: formData.get("requestedBy"),
+    remarks: optional(formData.get("remarks")),
+    sourceRequestNumber: optional(formData.get("sourceRequestNumber")),
+    designation: optional(formData.get("designation")),
+    deliveryServiceDate: optional(formData.get("deliveryServiceDate")),
+    locationDepartment: optional(formData.get("locationDepartment")),
+    approvalProgress: formData.get("approvalProgress"),
+    items: rawItems,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid demand form.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: source, error: sourceError } = await supabase
+    .from("store_demand_imports")
+    .select("id, uploaded_by, status")
+    .eq("id", parsed.data.importId)
+    .maybeSingle();
+  if (sourceError) {
+    console.error("Could not load Store demand PDF draft:", {
+      importId: parsed.data.importId,
+      code: sourceError.code,
+    });
+    return { ok: false, message: "Could not load this demand PDF draft." };
+  }
+  if (!source) {
+    return { ok: false, message: "Could not load this demand PDF draft." };
+  }
+  if (!canEditDemandImport(actor, source.uploaded_by)) {
+    return { ok: false, message: "Only the uploader or Developer can confirm this demand." };
+  }
+  if (source.status !== "needs_review") {
+    return { ok: false, message: "This demand PDF is not ready for confirmation." };
+  }
+
+  const { data: requestId, error } = await supabase.rpc(
+    "confirm_store_demand_import",
+    {
+      p_import_id: parsed.data.importId,
+      p_request_date: parsed.data.requestDate,
+      p_department_id: null,
+      p_requested_by: parsed.data.requestedBy,
+      p_remarks: parsed.data.remarks || null,
+      p_source_request_number: parsed.data.sourceRequestNumber || null,
+      p_designation: parsed.data.designation || null,
+      p_delivery_service_date: parsed.data.deliveryServiceDate || null,
+      p_location_department: parsed.data.locationDepartment || null,
+      p_approval_progress: parsed.data.approvalProgress,
+      p_items: parsed.data.items.map((item) => ({
+        item_name: item.itemName,
+        quantity: item.quantity,
+        unit: item.unit,
+        estimated_cost: item.estimatedCost || null,
+        budget_head: item.budgetHead || null,
+        available_budget: item.availableBudget || null,
+        budget_type: item.budgetType || null,
+      })),
+    }
+  );
+  if (error || typeof requestId !== "string") {
+    return {
+      ok: false,
+      message: `Could not confirm the demand${error?.code ? ` (${error.code})` : "."}`,
+    };
+  }
+
+  await writeAuditLog({
+    actorId: actor.id,
+    actorRole: actor.role,
+    action: "store_demand_pdf_confirmed",
+    entityType: "store_requests",
+    entityId: requestId,
+    newValue: {
+      import_id: parsed.data.importId,
+      source_request_number: parsed.data.sourceRequestNumber || null,
+      item_count: parsed.data.items.length,
+      approval_progress: parsed.data.approvalProgress,
+    },
+  });
+  revalidatePath("/store");
+  return { ok: true, message: "Demand reviewed and recorded." };
+}
+
+export async function retryStoreDemandPdfExtractionAction(
+  importId: string
+): Promise<StoreActionState> {
+  const actor = await getActiveProfile();
+  if (!actor || !canWriteStore(actor)) {
+    return { ok: false, message: "You have read-only access to Store." };
+  }
+
+  const parsedId = retryStoreDemandPdfExtractionSchema.safeParse(importId);
+  if (!parsedId.success) {
+    return { ok: false, message: "Invalid demand PDF draft." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: source, error: sourceError } = await supabase
+    .from("store_demand_imports")
+    .select("id, uploaded_by, cloudinary_public_id, status")
+    .eq("id", parsedId.data)
+    .maybeSingle();
+  if (sourceError) {
+    console.error("Could not load Store demand PDF for extraction retry:", {
+      importId: parsedId.data,
+      code: sourceError.code,
+    });
+    return { ok: false, message: "Could not load this demand PDF draft." };
+  }
+  if (!source) {
+    return { ok: false, message: "Could not load this demand PDF draft." };
+  }
+  if (!canEditDemandImport(actor, source.uploaded_by)) {
+    return { ok: false, message: "Only the uploader or Developer can retry extraction." };
+  }
+  if (source.status !== "needs_review") {
+    return { ok: false, message: "This demand PDF is not ready for extraction." };
+  }
+
+  try {
+    const pdfResponse = await fetchPrivateDemandPdf(source.cloudinary_public_id);
+    const declaredSize = Number(pdfResponse.headers.get("content-length"));
+    if (Number.isFinite(declaredSize) && declaredSize > MAX_DEMAND_PDF_BYTES) {
+      return { ok: false, message: "The stored PDF exceeds the 10 MB processing limit." };
+    }
+    const bytes = new Uint8Array(await pdfResponse.arrayBuffer());
+    if (
+      bytes.byteLength > MAX_DEMAND_PDF_BYTES ||
+      !Buffer.from(bytes).subarray(0, 1024).includes("%PDF-")
+    ) {
+      return { ok: false, message: "The stored file is not a supported PDF." };
+    }
+
+    const extraction = await extractDemandPdfText(bytes);
+    const { data: updated, error: updateError } = await supabase
+      .from("store_demand_imports")
+      .update({
+        extracted_data: extraction.data,
+        extraction_warning: extraction.warning,
+      })
+      .eq("id", source.id)
+      .eq("status", "needs_review")
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      console.error("Could not save retried Store demand PDF extraction:", {
+        importId: source.id,
+        code: updateError.code,
+      });
+      return { ok: false, message: "Could not save the extracted fields." };
+    }
+    if (!updated) {
+      return { ok: false, message: "This demand PDF changed. Refresh and try again." };
+    }
+
+    await writeAuditLog({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "store_demand_pdf_extraction_retried",
+      entityType: "store_demand_imports",
+      entityId: source.id,
+      newValue: {
+        warning: extraction.warning,
+        item_count: extraction.data.items.length,
+      },
+    });
+    revalidatePath("/store");
+    return {
+      ok: true,
+      message: extraction.warning
+        ? `Extraction retried. ${extraction.warning}`
+        : "Text extracted again. Review the fields before confirming.",
+    };
+  } catch (error) {
+    if (error instanceof CloudinaryConfigurationError) {
+      return { ok: false, message: "Cloudinary storage is not configured." };
+    }
+    if (error instanceof CloudinaryDeliveryError) {
+      console.error("Cloudinary PDF extraction retry failed:", {
+        importId: source.id,
+        status: error.status,
+      });
+      return {
+        ok: false,
+        message: "Could not retrieve the PDF from Cloudinary. Check PDF delivery settings.",
+      };
+    }
+    console.error("Store demand PDF extraction retry failed:", {
+      importId: source.id,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorMessage: error instanceof Error ? error.message : "Unknown error",
+    });
+    return {
+      ok: false,
+      message: "Automatic text extraction failed again. You can complete the form manually.",
+    };
+  }
+}
+
+export async function cancelStoreDemandImportAction(
+  importId: string
+): Promise<StoreActionState> {
+  const actor = await getActiveProfile();
+  if (!actor || !canWriteStore(actor)) {
+    return { ok: false, message: "You have read-only access to Store." };
+  }
+
+  const parsedId = cancelStoreDemandImportSchema.safeParse(importId);
+  if (!parsedId.success) {
+    return { ok: false, message: "Invalid demand PDF draft." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: source, error: sourceError } = await supabase
+    .from("store_demand_imports")
+    .select("id, uploaded_by, status, source_file_name")
+    .eq("id", parsedId.data)
+    .maybeSingle();
+  if (sourceError) {
+    console.error("Could not load Store demand PDF for cancellation:", {
+      importId: parsedId.data,
+      code: sourceError.code,
+    });
+    return { ok: false, message: "Could not load this demand PDF draft." };
+  }
+  if (!source) {
+    return { ok: true, message: "Upload cancellation requested." };
+  }
+  if (!canEditDemandImport(actor, source.uploaded_by)) {
+    return { ok: false, message: "Only the uploader or Developer can cancel this draft." };
+  }
+  if (source.status === "confirmed") {
+    return {
+      ok: false,
+      message: "This demand is confirmed. Cancel it from the Store request register instead.",
+    };
+  }
+  if (source.status === "cancelled") {
+    return { ok: true, message: "This demand draft is already cancelled." };
+  }
+
+  const { error } = await supabase.rpc("cancel_store_demand_import", {
+    p_import_id: source.id,
+  });
+  if (error) {
+    console.error("Could not cancel Store demand PDF draft:", {
+      importId: source.id,
+      code: error.code,
+    });
+    return {
+      ok: false,
+      message: `Could not cancel the draft${error.code ? ` (${error.code})` : "."}`,
+    };
+  }
+
+  await writeAuditLog({
+    actorId: actor.id,
+    actorRole: actor.role,
+    action: "store_demand_pdf_cancelled",
+    entityType: "store_demand_imports",
+    entityId: source.id,
+    oldValue: { status: source.status },
+    newValue: {
+      status: "cancelled",
+      source_file_name: source.source_file_name,
+      original_retained: true,
+    },
+  });
+  revalidatePath("/store");
+  return { ok: true, message: "Demand draft cancelled. The original PDF is retained for audit." };
+}
+
 export async function updateStorePhysicalIssueStatusAction(
   _previous: StoreActionState,
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
 
@@ -181,7 +474,7 @@ export async function createStorePRAction(
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStorePRSchema.safeParse({
@@ -233,7 +526,7 @@ export async function createStoreGRNAction(
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStoreGRNSchema.safeParse({
@@ -290,7 +583,7 @@ export async function createStoreIssueAction(
   formData: FormData
 ): Promise<StoreActionState> {
   const actor = await getActiveProfile();
-  if (!actor || !canWriteStore(actor.role, actor.assignedModule, actor.canWriteOwnModule)) {
+  if (!actor || !canWriteStore(actor)) {
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStoreIssueSchema.safeParse({

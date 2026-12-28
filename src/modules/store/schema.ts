@@ -116,6 +116,38 @@ export const updateStorePhysicalIssueStatusSchema = z.object({
   issueStatus: z.enum(STORE_PHYSICAL_ISSUE_STATUSES),
 });
 
+const optionalDemandText = (max: number) =>
+  z.string().trim().max(max).optional().or(z.literal(""));
+
+export const confirmStoreDemandImportSchema = z.object({
+  importId: z.string().uuid(),
+  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  requestedBy: z.string().trim().min(2).max(120),
+  remarks: optionalDemandText(2000),
+  sourceRequestNumber: optionalDemandText(120),
+  designation: optionalDemandText(120),
+  deliveryServiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  locationDepartment: optionalDemandText(240),
+  approvalProgress: z.preprocess(
+    (value) => typeof value === "string" ? value : "",
+    z.string()
+      .regex(/^[0-5]$/, "Select Approval progress before confirming.")
+      .transform(Number)
+  ),
+  items: z.array(z.object({
+    itemName: z.string().trim().min(2).max(300),
+    quantity: positiveQuantity,
+    unit: unitOfMeasure,
+    estimatedCost: nonNegativeAmount.optional().or(z.literal("")),
+    budgetHead: optionalDemandText(160),
+    availableBudget: optionalDemandText(160),
+    budgetType: optionalDemandText(120),
+  })).min(1).max(100),
+});
+
+export const retryStoreDemandPdfExtractionSchema = z.string().uuid();
+export const cancelStoreDemandImportSchema = z.string().uuid();
+
 export const createStoreIssueSchema = z.object({
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   departmentId: z.string().uuid().optional(),
