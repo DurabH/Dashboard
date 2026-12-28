@@ -111,11 +111,21 @@ Store stock-receipt and stock-issue operations use atomic PostgreSQL functions:
 - `receive_store_grn`
 - `issue_store_items`
 
+### Dispatch and Mail
+
+- Incoming and outgoing letter, envelope, parcel, and other-item registers
+- Required, non-unique tracking numbers for incoming records
+- Optional, non-unique tracking numbers for outgoing records
+- Incoming records begin as pending handoff
+- The assigned dispatcher confirms delivery and records who received the item and the handoff date
+- Outgoing records include the documented sender, recipient, city, department, delivery, and courier-payment details
+
+Dispatch employees can enter and update Dispatch records. Employee self-entry remains disabled for other modules until separately enabled.
+
 ### Planned modules
 
 The following modules are not implemented yet:
 
-- Dispatch and mail
 - FICO, invoices, utilities, and salaries
 - Technical and auditorium operations
 - Management-wide analytics
@@ -133,7 +143,7 @@ The following modules are not implemented yet:
 | Developer / Project Owner | Full system authority, protected from deletion and deactivation |
 | Manager | Views all module data, adds employees, downloads filtered reports, participates in dual approval |
 | Deputy Manager | Same access as Manager |
-| Operational Employee | Read-only access to their own module until employee self-entry is enabled |
+| Operational Employee | Read-only access to their own module, except Dispatch employees can enter and update Dispatch records |
 
 Operational employees cannot see another employee's module data. If a record links across modules, the dashboard directs the employee to the relevant module owner instead of exposing unrelated data.
 
@@ -207,6 +217,13 @@ supabase/migrations/
   0004_maintenance.sql
   0005_maintenance_work_logs.sql
   0006_store.sql
+  0007_khalil_revolving_fund.sql
+  0008_single_petty_cash_entry.sql
+  0009_store_initial_departments.sql
+  0010_store_procurement_registers.sql
+  0011_dispatch_mail.sql
+  0012_dispatch_register_refinements.sql
+  0013_dispatch_incoming_tracking_required.sql
 ```
 
 Migration rules:
@@ -261,14 +278,8 @@ The service-role key must only be used in validated server-side administrative o
 
 ## Database setup
 
-Run each migration in the Supabase SQL Editor, in numeric order.
-
-1. `0001_foundation_auth_and_staff.sql`
-2. `0002_protect_developer_profile.sql`
-3. `0003_petty_cash.sql`
-4. `0004_maintenance.sql`
-5. `0005_maintenance_work_logs.sql`
-6. `0006_store.sql`
+Run unapplied migrations in the Supabase SQL Editor, in numeric order. The current
+Dispatch requires migrations `0011` through `0013` after the earlier migrations.
 
 The first four migrations are implemented as foundational database steps. Confirm application status in [Documentation.md](./Documentation.md) before making assumptions about live Supabase deployment.
 

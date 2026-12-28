@@ -69,7 +69,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const showAll = canViewAllModules(user.role);
   const showEmployeesNav = canManageEmployees(user.role);
-  const isReadOnly = !canWriteRecords(user.role, user.canWriteOwnModule);
+  const isReadOnly =
+    !canWriteRecords(user.role, user.canWriteOwnModule) &&
+    !(user.role === "employee" && user.assignedModule === "dispatch");
   const visibleModules = showAll
     ? MODULE_LIST
     : MODULE_LIST.filter((m) => m.key === user.assignedModule);

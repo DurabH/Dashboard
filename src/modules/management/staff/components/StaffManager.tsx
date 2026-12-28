@@ -232,7 +232,9 @@ export function StaffManager({
                           {row.role === "developer"
                             ? "Full Authority"
                             : row.role === "employee"
-                              ? row.canWriteOwnModule
+                              ? row.assignedModule === "dispatch"
+                                ? "Read / Write (Dispatch)"
+                                : row.canWriteOwnModule
                                 ? "Read / Write (own)"
                                 : "Read-only (own)"
                               : "Oversight + Staff"}

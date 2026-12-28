@@ -9,6 +9,8 @@ import { getMaintenanceData } from "@/modules/maintenance/queries";
 import { MaintenanceView } from "@/modules/maintenance/components/MaintenanceView";
 import { getStoreData } from "@/modules/store/queries";
 import { StoreView } from "@/modules/store/components/StoreView";
+import { getDispatchData } from "@/modules/dispatch/queries";
+import { DispatchView } from "@/modules/dispatch/components/DispatchView";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +62,19 @@ export default async function ModulePage({
     const data = await getStoreData();
     const today = getDatePresetBounds("today").from;
     return <StoreView data={data} today={today} />;
+  }
+
+  if (module === "dispatch") {
+    const canAccess =
+      canViewAllModules(profile.role) || profile.assignedModule === "dispatch";
+
+    if (!canAccess) {
+      return <ModulePlaceholder moduleKey={module} />;
+    }
+
+    const data = await getDispatchData();
+    const today = getDatePresetBounds("today").from;
+    return <DispatchView data={data} today={today} />;
   }
 
   return <ModulePlaceholder moduleKey={module} />;
