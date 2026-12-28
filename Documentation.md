@@ -22,7 +22,7 @@ Read this whole file before doing anything.
 10. Never put real records, secrets, API keys, or local `.claude/settings.local.json` configs in code, tests, commits, or prompts. Use made-up sample data.
 11. Update this file whenever a module or step finishes (or when asked), keeping Section 17 accurate with no repetition so any future AI or developer can continue immediately.
 
-**Next task:** See Section 17 for current status. Apply `0017_store_demand_import_cancellation.sql`, diagnose the PDF extraction retry, confirm Cloudinary PDF delivery settings, then smoke-test demand upload, review, cancellation, and permissions.
+**Next task:** See Section 17 for current status. Migration `0017_store_demand_import_cancellation.sql` was applied by the owner on 28 December 2026; do not rerun it. Re-extract the existing draft with the updated parser, verify Cloudinary PDF delivery settings, then smoke-test upload, review, cancellation, and permissions.
 
 ## 2. Purpose and Scope [Confirmed]
 One modular, web-based dashboard that brings the Administration Department's work, records, documents, and reports into one place, replacing scattered Excel sheets and manual record keeping.
@@ -328,18 +328,19 @@ Still open (to confirm when reaching the relevant step):
   - Migration `0014_dispatch_tracking_unique.sql` allows missing tracking numbers and repeated “By Hand” values while enforcing global uniqueness for real tracking numbers. It refuses to apply if existing real tracking numbers are duplicated and normalizes blank values to `NULL`.
   - Migration `0015_dispatch_outgoing_receipt.sql` validates paired outgoing receipt fields and grants Dispatch writers permission to confirm outgoing receipt and update an incoming handoff signature. It stops if existing outgoing records have incomplete receipt details.
   - Subject is not part of the Dispatch application workflow; its legacy database column is retained only to preserve any existing values.
-- **Phase 2 — Store Demand PDF Intake (code implemented; migration 0016 applied; cancellation migration and live smoke tests pending):**
+- **Phase 2 — Store Demand PDF Intake (code implemented; migrations 0016 and 0017 applied; live smoke tests pending):**
   - Migration `supabase/migrations/0016_store_demand_documents.sql` stages demand PDFs separately from PR/GRN and adds the PDF form fields to department requests and item rows. Confirmation is an atomic PostgreSQL operation and never adjusts inventory.
   - Demand PDFs are uploaded as authenticated Cloudinary assets in the `Demands` Asset Folder, with public IDs under `demands/`. Supabase stores their Cloudinary asset IDs; the dashboard proxies each view after checking that the viewer is the uploader, Manager, Deputy Manager, or Developer/owner.
   - Text-based demand PDFs are parsed from their page layout so item descriptions and table columns are kept separate. Missing values stay blank, and incomplete rows receive a review warning. Approval progress is intentionally left unselected and must be explicitly chosen from 0–5 before confirmation. The review form keeps the source Location/Department field and does not map a separate department.
   - Reviewers can re-extract from the stored original at any time; unsaved edits are replaced. Confirmed records keep the original PDF link in the dashboard.
+  - Upload, retry, cancellation, confirmation, and validation messages appear as dismissible popups that auto-dismiss after 3.5 seconds.
   - Image-only/scanned PDFs are not OCR-processed yet and require manual completion. Uploads are limited to 10 MB and automated extraction to 20 pages.
   - Cloudinary credentials are configured locally; never share them. Free accounts must enable PDF delivery in Cloudinary Security settings before testing.
   - Full-repository lint still reports existing `require()` errors in `scripts/generate_project_report.js`; that unrelated script was not changed.
 - **Remaining (see Section 16 for phase scope):**
   - Owner: Smoke-test single-entry recording, date-range PDF, Excel export, Finance review, and fund replenishment in the live app. Migration 0008 and the read-only database checks are complete; use a real expense or a controlled test environment.
   - Owner: Smoke-test Department Requests, manual issue statuses, PR entries, GRN entries, and PR-to-GRN linking in a controlled test environment.
-  - Owner: Enable PDF delivery if on the free plan, apply migration `0017_store_demand_import_cancellation.sql`, diagnose extraction retry, and test upload/review/confirmation/cancellation/view access for the uploader, Manager, Deputy Manager, Developer, and an unauthorized employee.
+  - Owner: Re-extract the existing draft with the updated parser, enable PDF delivery if on the free plan, and test upload/review/confirmation/cancellation/view access for the uploader, Manager, Deputy Manager, Developer, and an unauthorized employee. Migration `0017_store_demand_import_cancellation.sql` is already applied.
   - Shared date filtering now supports Today, Yesterday, This Month, Last Month, and a custom from/to range. Overview employee-module buttons generate per-employee PDF reports for the active range; modules not yet implemented produce a PDF stating that no records are available.
   - Future Store scope: implement full inventory and stock workflows, including stock checks, receipt/partial-delivery transactions, and stock issue updates; current Store registers deliberately do not change inventory.
   - Confirm the open Maintenance complaint-tracking and work-assignment requirements and any formal Store approval workflow; build the remaining operational modules (`finance`, `technical`) and complete Manager/DM filtered exports. The Finance module should focus on Adnan's separate utility-bill logbook and SAP/Excel expenditure records.

@@ -95,7 +95,7 @@ Employee: **Shakeel Ahmed**
 
 - Inventory item and reorder-level tracking
 - Department item requests
-- Demand PDF upload, text extraction, editable review, and approval progress
+- Demand PDF upload, layout-aware text extraction, editable review with required approval selection, re-extraction, and draft cancellation
 - Cancel active uploads or unconfirmed demand drafts while retaining uploaded originals for audit
 - Private original PDFs viewable in the dashboard by the uploader, Manager, Deputy Manager, and Developer/owner
 - Purchase Requisitions (PR)
@@ -419,7 +419,7 @@ Export functionality is not currently implemented. Management module reporting i
 - Maintenance completed-work records
 - Store and inventory module
 - Store migration `0006_store.sql` run successfully in Supabase
-- Store demand PDF intake is configured; cancellation migration `0017_store_demand_import_cancellation.sql` and full workflow smoke testing are pending
+- Store demand PDF intake is configured; migrations `0016_store_demand_documents.sql` and `0017_store_demand_import_cancellation.sql` are applied by the owner; full workflow smoke testing remains pending
 - TypeScript, targeted ESLint, and production build validation
 
 ### Pending operational setup
@@ -515,7 +515,7 @@ The free Supabase, Cloudinary, or hosting tiers are suitable for development but
 ## Important limitations
 
 - This is a development dashboard unless deployed with production credentials and tested backups.
-- Demand PDF intake is implemented; migration `0017_store_demand_import_cancellation.sql` is required for Cancel controls, and Cloudinary delivery still needs a live smoke test.
+- Demand PDF intake and cancellation controls are implemented; migrations `0016_store_demand_documents.sql` and `0017_store_demand_import_cancellation.sql` have been applied by the owner. Cloudinary delivery and end-to-end workflow smoke tests remain pending.
 - Direct SAP integration is out of scope.
 - Not every planned operational module is currently available.
 - Formal approval stages for Store and some work processes remain open.
