@@ -115,9 +115,8 @@ Store stock-receipt and stock-issue operations use atomic PostgreSQL functions:
 
 - Incoming and outgoing letter, envelope, parcel, and other-item registers
 - Optional tracking numbers; blank values and “By Hand” may repeat, while real tracking numbers are globally unique
-- Incoming records begin as pending handoff
-- The assigned dispatcher confirms delivery and records who received the item, the handoff date, and an optional signature/received mark
-- Outgoing records begin as pending receipt; the dispatcher later confirms the recipient and received date
+- Incoming records begin as pending handoff. At confirmation, the dispatcher records who received the item, the handoff date, and an optional signature/received mark.
+- Outgoing records begin as pending receipt. The sent date is recorded at entry; after delivery, the dispatcher records who received the item and the received date.
 - Outgoing records include the documented sender, recipient, city, department, delivery, and courier-payment details
 
 Dispatch employees can enter and update Dispatch records. Employee self-entry remains disabled for other modules until separately enabled.

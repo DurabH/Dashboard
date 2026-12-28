@@ -79,7 +79,7 @@ Work `[Confirmed]`: Records outgoing and incoming letters, envelopes, and parcel
 
 Current records:
 - Outgoing: tracking number, date sent, to, city, from, department, pending/received status, and courier-payment details. Once delivered, the actual recipient and receipt date are recorded; plus a department summary.
-- Incoming: tracking number, date, from, to, and department. The recipient and handoff date are confirmed later, with an optional signature/received mark.
+- Incoming: tracking number, date received, from, to, and department. At handoff confirmation, the dispatcher records the actual recipient and date, with an optional signature/received mark; the signature is not requested during initial entry.
 
 Dispatch implementation: incoming and outgoing have separate registers. Tracking numbers may be blank or recorded as “By Hand”; those values may repeat. Real tracking numbers must be unique across both registers.
 Outgoing records start as pending receipt. The assigned dispatcher confirms who received the item and the actual receipt date after delivery.
@@ -315,7 +315,7 @@ Still open (to confirm when reaching the relevant step):
   - Formal approval stages remain open for later implementation.
 - **Phase 2 — Dispatch and Mail (`typecheck`, changed-file lint, and production build passed; migrations 0011–0013 applied and verified; migrations 0014–0015 and live smoke test pending):**
   - Incoming and outgoing registers capture the documented letter, envelope, parcel, and other-item fields. Tracking numbers are optional; blank values and “By Hand” may repeat, but real tracking numbers are globally unique.
-  - Incoming records start as pending handoff. The assigned Dispatch employee records the actual recipient and date, then confirms delivery with an optional signature/received mark; the update is audited.
+  - Incoming records start as pending handoff. On confirmation, the assigned Dispatch employee records the actual recipient and date plus an optional signature/received mark; the update is audited.
   - Outgoing records start as pending receipt. The assigned Dispatch employee later records who received the mail and the actual receipt date; this confirmation is audited.
   - Dispatch is the first operational module enabled for employee self-entry. Other employee modules remain read-only until separately enabled.
   - Courier payment details are free text; detailed payment rules, delivery statuses beyond handoff, and proof-of-delivery documents remain open.
