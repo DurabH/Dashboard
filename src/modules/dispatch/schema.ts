@@ -18,12 +18,11 @@ const requiredText = (max: number) =>
 
 export const createIncomingDispatchSchema = z.object({
   itemType,
-  trackingNumber: z.string().trim().min(1, "Tracking number is required.").max(120),
+  trackingNumber: optionalText(120),
   recordDate,
   sender: requiredText(160),
   recipient: requiredText(160),
   departmentId: z.string().uuid().optional().or(z.literal("")),
-  signature: optionalText(200),
 });
 
 export const createOutgoingDispatchSchema = z.object({
@@ -34,8 +33,6 @@ export const createOutgoingDispatchSchema = z.object({
   recipient: requiredText(160),
   city: optionalText(120),
   departmentId: z.string().uuid().optional().or(z.literal("")),
-  receivedBy: optionalText(160),
-  deliveryDate: recordDate.optional().or(z.literal("")),
   paymentDetails: optionalText(500),
 });
 
@@ -43,4 +40,11 @@ export const confirmIncomingDispatchDeliverySchema = z.object({
   recordId: z.string().uuid(),
   deliveredTo: requiredText(160),
   handoffDate: recordDate,
+  signature: optionalText(200),
+});
+
+export const confirmOutgoingDispatchReceiptSchema = z.object({
+  recordId: z.string().uuid(),
+  receivedBy: requiredText(160),
+  receiptDate: recordDate,
 });

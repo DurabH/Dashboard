@@ -114,10 +114,10 @@ Store stock-receipt and stock-issue operations use atomic PostgreSQL functions:
 ### Dispatch and Mail
 
 - Incoming and outgoing letter, envelope, parcel, and other-item registers
-- Required, non-unique tracking numbers for incoming records
-- Optional, non-unique tracking numbers for outgoing records
+- Optional tracking numbers; blank values and “By Hand” may repeat, while real tracking numbers are globally unique
 - Incoming records begin as pending handoff
-- The assigned dispatcher confirms delivery and records who received the item and the handoff date
+- The assigned dispatcher confirms delivery and records who received the item, the handoff date, and an optional signature/received mark
+- Outgoing records begin as pending receipt; the dispatcher later confirms the recipient and received date
 - Outgoing records include the documented sender, recipient, city, department, delivery, and courier-payment details
 
 Dispatch employees can enter and update Dispatch records. Employee self-entry remains disabled for other modules until separately enabled.
@@ -224,6 +224,8 @@ supabase/migrations/
   0011_dispatch_mail.sql
   0012_dispatch_register_refinements.sql
   0013_dispatch_incoming_tracking_required.sql
+  0014_dispatch_tracking_unique.sql
+  0015_dispatch_outgoing_receipt.sql
 ```
 
 Migration rules:
@@ -279,7 +281,7 @@ The service-role key must only be used in validated server-side administrative o
 ## Database setup
 
 Run unapplied migrations in the Supabase SQL Editor, in numeric order. The current
-Dispatch requires migrations `0011` through `0013` after the earlier migrations.
+Dispatch requires migrations `0011` through `0015` after the earlier migrations.
 
 The first four migrations are implemented as foundational database steps. Confirm application status in [Documentation.md](./Documentation.md) before making assumptions about live Supabase deployment.
 

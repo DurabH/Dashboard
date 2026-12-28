@@ -6,6 +6,7 @@ import { writeAuditLog } from "@/server/audit/log";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 import {
   confirmIncomingDispatchDeliverySchema,
+  confirmOutgoingDispatchReceiptSchema,
   createIncomingDispatchSchema,
   createOutgoingDispatchSchema,
 } from "@/modules/dispatch/schema";
@@ -26,6 +27,16 @@ function optional(value: FormDataEntryValue | null): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
+function getCreateErrorMessage(
+  errorCode: string | undefined,
+  direction: "incoming" | "outgoing"
+): string {
+  if (errorCode === "23505") {
+    return "This tracking number is already used by another Dispatch record.";
+  }
+  return `Could not save the ${direction} record.`;
+}
+
 export async function createIncomingDispatchAction(
   _previous: DispatchActionState,
   formData: FormData
@@ -37,12 +48,11 @@ export async function createIncomingDispatchAction(
 
   const parsed = createIncomingDispatchSchema.safeParse({
     itemType: formData.get("itemType"),
-    trackingNumber: formData.get("trackingNumber"),
+    trackingNumber: optional(formData.get("trackingNumber")),
     recordDate: formData.get("recordDate"),
     sender: formData.get("sender"),
     recipient: formData.get("recipient"),
     departmentId: optional(formData.get("departmentId")),
-    signature: optional(formData.get("signature")),
   });
   if (!parsed.success) {
     return {
@@ -57,12 +67,12 @@ export async function createIncomingDispatchAction(
     .insert({
       direction: "incoming",
       item_type: parsed.data.itemType,
-      tracking_number: parsed.data.trackingNumber,
+      tracking_number: parsed.data.trackingNumber || null,
       record_date: parsed.data.recordDate,
       sender: parsed.data.sender,
       recipient: parsed.data.recipient,
       department_id: parsed.data.departmentId || null,
-      signature: parsed.data.signature || null,
+      signature: null,
       handoff_status: "pending",
       created_by: actor.id,
     })
@@ -70,7 +80,10 @@ export async function createIncomingDispatchAction(
     .single();
 
   if (error || !data) {
-    return { ok: false, message: "Could not save the incoming record." };
+    return {
+      ok: false,
+      message: getCreateErrorMessage(error?.code, "incoming"),
+    };
   }
 
   await writeAuditLog({
@@ -82,7 +95,7 @@ export async function createIncomingDispatchAction(
     newValue: {
       direction: "incoming",
       item_type: parsed.data.itemType,
-      tracking_number: parsed.data.trackingNumber,
+      tracking_number: parsed.data.trackingNumber || null,
       record_date: parsed.data.recordDate,
       recipient: parsed.data.recipient,
       handoff_status: "pending",
@@ -110,8 +123,6 @@ export async function createOutgoingDispatchAction(
     recipient: formData.get("recipient"),
     city: optional(formData.get("city")),
     departmentId: optional(formData.get("departmentId")),
-    receivedBy: optional(formData.get("receivedBy")),
-    deliveryDate: optional(formData.get("deliveryDate")),
     paymentDetails: optional(formData.get("paymentDetails")),
   });
   if (!parsed.success) {
@@ -133,8 +144,8 @@ export async function createOutgoingDispatchAction(
       recipient: parsed.data.recipient,
       city: parsed.data.city || null,
       department_id: parsed.data.departmentId || null,
-      received_by: parsed.data.receivedBy || null,
-      delivery_date: parsed.data.deliveryDate || null,
+      received_by: null,
+      delivery_date: null,
       payment_details: parsed.data.paymentDetails || null,
       created_by: actor.id,
     })
@@ -142,7 +153,10 @@ export async function createOutgoingDispatchAction(
     .single();
 
   if (error || !data) {
-    return { ok: false, message: "Could not save the outgoing record." };
+    return {
+      ok: false,
+      message: getCreateErrorMessage(error?.code, "outgoing"),
+    };
   }
 
   await writeAuditLog({
@@ -157,7 +171,8 @@ export async function createOutgoingDispatchAction(
       tracking_number: parsed.data.trackingNumber || null,
       record_date: parsed.data.recordDate,
       recipient: parsed.data.recipient,
-      delivery_date: parsed.data.deliveryDate || null,
+      received_by: null,
+      delivery_date: null,
     },
   });
 
@@ -165,10 +180,86 @@ export async function createOutgoingDispatchAction(
   return { ok: true, message: "Outgoing record saved." };
 }
 
+export async function confirmOutgoingDispatchReceiptAction(input: {
+  recordId: string;
+  receivedBy: string;
+  receiptDate: string;
+}): Promise<DispatchActionState> {
+  const actor = await getActiveProfile();
+  if (!actor || !canWriteDispatch(actor.role, actor.assignedModule)) {
+    return { ok: false, message: "You have read-only access to Dispatch." };
+  }
+
+  const parsed = confirmOutgoingDispatchReceiptSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid receipt confirmation.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: record, error: loadError } = await supabase
+    .from("dispatch_records")
+    .select("id, direction, received_by, delivery_date")
+    .eq("id", parsed.data.recordId)
+    .maybeSingle();
+
+  if (loadError) {
+    return { ok: false, message: "Could not load the outgoing record." };
+  }
+  if (!record || record.direction !== "outgoing") {
+    return { ok: false, message: "Outgoing record not found." };
+  }
+  if (record.received_by !== null || record.delivery_date !== null) {
+    return { ok: false, message: "This outgoing record is no longer pending receipt." };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("dispatch_records")
+    .update({
+      received_by: parsed.data.receivedBy,
+      delivery_date: parsed.data.receiptDate,
+    })
+    .eq("id", record.id)
+    .eq("direction", "outgoing")
+    .is("received_by", null)
+    .is("delivery_date", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !updated) {
+    return {
+      ok: false,
+      message: "Could not confirm receipt. Refresh and check the record status.",
+    };
+  }
+
+  await writeAuditLog({
+    actorId: actor.id,
+    actorRole: actor.role,
+    action: "dispatch_outgoing_record_received",
+    entityType: "dispatch_records",
+    entityId: record.id,
+    oldValue: { received_by: null, delivery_date: null },
+    newValue: {
+      received_by: parsed.data.receivedBy,
+      delivery_date: parsed.data.receiptDate,
+    },
+  });
+
+  revalidatePath("/dispatch");
+  return {
+    ok: true,
+    message: `Receipt by ${parsed.data.receivedBy} confirmed.`,
+  };
+}
+
 export async function confirmIncomingDispatchDeliveryAction(input: {
   recordId: string;
   deliveredTo: string;
   handoffDate: string;
+  signature?: string;
 }): Promise<DispatchActionState> {
   const actor = await getActiveProfile();
   if (!actor || !canWriteDispatch(actor.role, actor.assignedModule)) {
@@ -186,7 +277,7 @@ export async function confirmIncomingDispatchDeliveryAction(input: {
   const supabase = await createSupabaseServerClient();
   const { data: record, error: loadError } = await supabase
     .from("dispatch_records")
-    .select("id, direction, handoff_status, recipient")
+    .select("id, direction, handoff_status, recipient, signature")
     .eq("id", parsed.data.recordId)
     .maybeSingle();
 
@@ -200,12 +291,14 @@ export async function confirmIncomingDispatchDeliveryAction(input: {
     return { ok: false, message: "This record is no longer pending handoff." };
   }
 
+  const signature = parsed.data.signature || record.signature || null;
   const { data: updated, error } = await supabase
     .from("dispatch_records")
     .update({
       handoff_status: "delivered",
       delivered_to: parsed.data.deliveredTo,
       handoff_date: parsed.data.handoffDate,
+      signature,
     })
     .eq("id", record.id)
     .eq("direction", "incoming")
@@ -226,11 +319,15 @@ export async function confirmIncomingDispatchDeliveryAction(input: {
     action: "dispatch_incoming_record_delivered",
     entityType: "dispatch_records",
     entityId: record.id,
-    oldValue: { handoff_status: "pending" },
+    oldValue: {
+      handoff_status: "pending",
+      signature: record.signature,
+    },
     newValue: {
       handoff_status: "delivered",
       delivered_to: parsed.data.deliveredTo,
       handoff_date: parsed.data.handoffDate,
+      signature,
     },
   });
 

@@ -89,7 +89,10 @@ export async function getDispatchData(): Promise<DispatchData> {
       (row.handoff_status === "pending" &&
         (row.delivered_to !== null || row.handoff_date !== null)) ||
       (row.handoff_status === "delivered" &&
-        (!row.delivered_to || !row.handoff_date))
+        (!row.delivered_to || !row.handoff_date)) ||
+      (row.direction === "outgoing" &&
+        ((row.received_by === null) !== (row.delivery_date === null) ||
+          (row.received_by !== null && row.received_by.trim().length < 2)))
     ) {
       return null;
     }
