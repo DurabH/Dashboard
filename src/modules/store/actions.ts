@@ -89,10 +89,10 @@ export async function createStoreRequestAction(
     return { ok: false, message: "You have read-only access to Store." };
   }
   const parsed = createStoreRequestSchema.safeParse({
-    requestDate: formData.get("requestDate"),
+    requestDate: formData.get("requestDate") || undefined,
     departmentId: optional(formData.get("departmentId")),
     costCenterId: optional(formData.get("costCenterId")),
-    requestedBy: formData.get("requestedBy"),
+    requestedBy: formData.get("requestedBy") || undefined,
     remarks: optional(formData.get("remarks")),
     items: parseItems(formData.get("items")),
   });
@@ -100,10 +100,10 @@ export async function createStoreRequestAction(
 
   const supabase = await createSupabaseServerClient();
   const { data: request, error } = await supabase.from("store_requests").insert({
-    request_date: parsed.data.requestDate,
+    request_date: parsed.data.requestDate || new Date().toISOString().slice(0, 10),
     department_id: parsed.data.departmentId ?? null,
     cost_center_id: parsed.data.costCenterId ?? null,
-    requested_by: parsed.data.requestedBy,
+    requested_by: parsed.data.requestedBy || actor.fullName || "Store",
     remarks: parsed.data.remarks ?? null,
     created_by: actor.id,
   }).select("id").single();
@@ -113,8 +113,13 @@ export async function createStoreRequestAction(
     request_id: request.id,
     inventory_item_id: item.inventoryItemId ?? null,
     item_name: item.itemName,
+    description: item.description?.trim() || null,
     quantity: Number(item.quantity),
     unit: item.unit,
+    code: item.code?.trim() || null,
+    rate: item.rate ?? 0,
+    amount: item.amount ?? 0,
+    department_quantities: item.departmentQuantities ?? {},
   }));
   const { error: itemError } = await supabase.from("store_request_items").insert(itemRows);
   if (itemError) return { ok: false, message: "Request was created but its items could not be saved." };

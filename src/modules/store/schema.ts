@@ -73,16 +73,21 @@ export const createStoreInventoryItemSchema = z.object({
 });
 
 export const createStoreRequestSchema = z.object({
-  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  departmentId: z.string().uuid(),
+  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  departmentId: z.string().uuid().optional(),
   costCenterId: z.string().uuid().optional(),
-  requestedBy: z.string().trim().min(2).max(120),
+  requestedBy: z.string().trim().min(2).max(120).optional(),
   remarks: z.string().trim().max(500).optional(),
   items: z.array(z.object({
     inventoryItemId: z.string().uuid().optional(),
     itemName: z.string().trim().min(2).max(160),
+    description: z.string().trim().max(500).optional().or(z.literal("")),
     quantity: positiveQuantity,
     unit: unitOfMeasure,
+    rate: z.coerce.number().min(0).optional(),
+    amount: z.coerce.number().min(0).optional(),
+    code: z.string().trim().max(10).optional().or(z.literal("")),
+    departmentQuantities: z.record(z.string(), z.coerce.number().min(0)).optional(),
   })).min(1),
 });
 

@@ -51,19 +51,6 @@ async function submitStoreGRNForm(
 }
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none";
-const UNIT_OPTIONS = [
-  ["pcs", "Pieces (pcs)"],
-  ["box", "Box"],
-  ["pack", "Pack"],
-  ["set", "Set"],
-  ["pair", "Pair"],
-  ["kg", "Kilogram (kg)"],
-  ["g", "Gram (g)"],
-  ["litre", "Litre"],
-  ["ml", "Millilitre (ml)"],
-  ["metre", "Metre"],
-  ["roll", "Roll"],
-] as const;
 const GRN_TYPE_OPTIONS = ["Routine", "Services", "Asset", "Advanc Adj"] as const;
 const ISSUE_STATUSES: StorePhysicalIssueStatus[] = [
   "not_issued",
@@ -334,83 +321,6 @@ function Field({
     </label>
   );
 }
-
-function ChoiceOrOtherField({
-  name,
-  options,
-  defaultValue = "",
-  otherLabel,
-  placeholder,
-  required = false,
-  multiline = false,
-  maxLength = 80,
-}: {
-  name: string;
-  options: readonly (readonly [string, string])[];
-  defaultValue?: string;
-  otherLabel: string;
-  placeholder?: string;
-  required?: boolean;
-  multiline?: boolean;
-  maxLength?: number;
-}) {
-  const [value, setValue] = useState(defaultValue);
-  const [isOther, setIsOther] = useState(
-    () =>
-      defaultValue !== "" &&
-      !options.some(([option]) => option === defaultValue)
-  );
-
-  return (
-    <>
-      <select
-        value={isOther ? "__other__" : value}
-        onChange={(event) => {
-          if (event.target.value === "__other__") {
-            setIsOther(true);
-            setValue("");
-          } else {
-            setIsOther(false);
-            setValue(event.target.value);
-          }
-        }}
-        required={required && !isOther}
-        className={inputClass}
-      >
-        {placeholder !== undefined && (
-          <option value="">{placeholder}</option>
-        )}
-        {options.map(([option, label]) => (
-          <option key={option} value={option}>{label}</option>
-        ))}
-        <option value="__other__">Other</option>
-      </select>
-      {isOther &&
-        (multiline ? (
-          <textarea
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            required={required}
-            maxLength={maxLength}
-            rows={2}
-            placeholder={otherLabel}
-            className={inputClass}
-          />
-        ) : (
-          <input
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            required={required}
-            maxLength={maxLength}
-            placeholder={otherLabel}
-            className={inputClass}
-          />
-        ))}
-      <input type="hidden" name={name} value={value} />
-    </>
-  );
-}
-
 function TypedSelectField({
   name,
   options,
@@ -418,6 +328,8 @@ function TypedSelectField({
   placeholder,
   required = false,
   maxLength = 80,
+  value: controlledValue,
+  onChange: controlledOnChange,
 }: {
   name: string;
   options: readonly string[];
@@ -425,6 +337,8 @@ function TypedSelectField({
   placeholder?: string;
   required?: boolean;
   maxLength?: number;
+  value?: string;
+  onChange?: (v: string) => void;
 }) {
   const listId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -432,8 +346,11 @@ function TypedSelectField({
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
 
+  const controlled = controlledValue !== undefined;
+  const displayValue = controlled ? controlledValue : value;
+
   const availableOptions = options.filter((option) => option.length > 0);
-  const query = value.trim().toLowerCase();
+  const query = displayValue.trim().toLowerCase();
   const matches = query
     ? availableOptions.filter((option) =>
         option.toLowerCase().includes(query)
@@ -452,8 +369,23 @@ function TypedSelectField({
   }, [open]);
 
   function choose(option: string) {
-    setValue(option);
+    if (controlled) {
+      controlledOnChange?.(option);
+    } else {
+      setValue(option);
+    }
     setOpen(false);
+    setHighlighted(-1);
+  }
+
+  function handleInputChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const next = event.target.value;
+    if (controlled) {
+      controlledOnChange?.(next);
+    } else {
+      setValue(next);
+    }
+    setOpen(true);
     setHighlighted(-1);
   }
 
@@ -461,12 +393,8 @@ function TypedSelectField({
     <div ref={wrapperRef} className="relative">
       <input
         name={name}
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setOpen(true);
-          setHighlighted(-1);
-        }}
+        value={displayValue}
+        onChange={handleInputChange}
         onFocus={() => {
           setOpen(true);
           setHighlighted(-1);
@@ -799,6 +727,65 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
       Boolean(customRange.from) ||
       Boolean(customRange.to)
   );
+  const COD_OPTIONS = ["c", "h", "r", "s"] as const;
+  const DEPT_COLUMNS = ["FMSD","Maintenance","DELL","ISD","DBS","FEAS","RIMS","Exam Branch","VS Office"] as const;
+
+const [deptQuantities, setDeptQuantities] = useState<Record<string, string>>({});
+const [requestRate, setRequestRate] = useState("");
+
+const deptTotal = DEPT_COLUMNS.reduce((sum, d) => sum + Number(deptQuantities[d] || 0), 0);
+
+const ITEM_OPTIONS: readonly string[] = [
+  "Air Freshener","Air Wick Roomi","Ball Pen","Battery","Binder Clip","Bord Duster","Box File",
+  "Calculator","Cell","Correction Pen","Cup","Cut File Box","Cutter Blade","Dispatch Register",
+  "Drafting Pad","Dust Bin","Dust Bin Medium","Duster Cloth","Envelop Brown","Eraser",
+  "Extension Lead","File Cover Plastic","File Tray","Floor Cleaning Towel","Fork Spoon","Glass",
+  "Glint","Gum stick","Highlighter","Hygine Tissue Roll","Ink for Board Marker",
+  "Ink for Stamp pad","Insect Killer","Lead Pencil","Letter Received Register","Marker Board",
+  "Notice board","Office pin","Packing Tape","Paper clip","Paper Coloured","paper cutter",
+  "Paper Pin","Paper Ream","Paper Tape","Pen Holder","Peon Book","Permanent Marker",
+  "Phenyl tablet","Pointer","Posted Slip","Punch machine","Register","Ring File","Rope","Scale",
+  "Scissor","Scotch Brite","Scotch Tape 1'","Scotch Tape 2'","Separator set","Seweep Acid",
+  "Sharpener","Soap","Spoon","Stamp pad","Stapler Machine","Stapler Pin","surf","Table Pen",
+  "Table Set","Tag colored","Tape Dispenser","Telephone Set","Thum pin","Thumb pin","Tissue Paper",
+  "Tissue Roll","Towel","Uni Ball point","Wall clock","Water Dipper","X-Ray sheet"
+] as const;
+
+const DESCRIPTION_OPTIONS: readonly string[] = [
+  "12\" with lid","2\"","23/10","23/13","23/15","23/8","24/6","2x3","3 N - Stock Register",
+  "4 Number register","9v Power plus","A/4 size","Black","Black Piano 15ml","Black water Proof",
+  "Blue","Blue Piano 15ml","Blue water proof","Champion","Cobra","Colored (Plastic)","Crystal Blue",
+  "Crystal Red","Cup & Sauser","Deli Heavy Duty","Deli Medium","Deli with pinremover","Dettol",
+  "Diamond 32mm","Diamond19mm","Dollar HL625","Dux","File size","gold fish / Mercury","Green",
+  "Green water proof","Grey Color","Habbit","Heavy Duty","Insta","Large","Large National",
+  "large owner","lemon max","Letter Dispatched","Line Register","Medium","Mercury Black",
+  "Mercury Blue","Mercury Red","My clear bag","Opal 23/17","perfect/ Shakir","Piano","pkt",
+  "Plastic","Plastic Dux","plastic seba","Power Plus","Power Plus AAA","Power plus for Clock",
+  "Red","Red water Proof","Rice","Rose Pattle","Shakir","SK","Small","Steel","sticking pen",
+  "Tea Spoon","Three Flower","White","white Fine Quality","Yello"
+] as const;
+
+  function requestItemJson(formData: FormData): string {
+    const get = (name: string) => String(formData.get(name) ?? "");
+    const total = Number(get("requestTotal") || 0);
+    const rate = Number(get("requestRate") || 0);
+    const deptQuantities: Record<string, number> = {};
+    for (const d of DEPT_COLUMNS) {
+      const v = Number(get(`requestDept${d.replace(/\s+/g, "")}`) || 0);
+      if (v > 0) deptQuantities[d] = v;
+    }
+    return JSON.stringify([{
+      itemName: get("requestItemName"),
+      description: get("requestDescription"),
+      code: get("requestCod") || undefined,
+      quantity: String(total || 1),
+      unit: "pcs",
+      rate: rate > 0 ? rate : undefined,
+      amount: get("requestAmount") ? Number(get("requestAmount")) || undefined : (total * rate || undefined),
+      departmentQuantities: deptQuantities,
+    }]);
+  }
+
   useEffect(() => {
     function handleDateChange() {
       setDateFilterTouched(true);
@@ -1010,15 +997,6 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     setDateFilterTouched(false);
   }
 
-  function requestItemJson(formData: FormData): string {
-    const get = (name: string) => String(formData.get(name) ?? "");
-    return JSON.stringify([{
-      itemName: get("requestItemName"),
-      quantity: get("requestQuantity"),
-      unit: get("requestUnit"),
-    }]);
-  }
-
   const requestCount = data.requests.filter((item) => item.status !== "cancelled").length;
   const pendingIssueCount = data.requests.filter(
     (item) => item.status !== "cancelled" && item.physicalIssueStatus !== "issued"
@@ -1164,37 +1142,67 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
               }}
               className="grid gap-3 md:grid-cols-3"
             >
-              <Field label="Request date">
-                <input name="requestDate" type="date" defaultValue={today} required className={inputClass} />
-              </Field>
-              <Field label="Requested by">
-                <input name="requestedBy" required className={inputClass} />
-              </Field>
-              <Field
-                label="Department"
-                hint="Departments come from the shared list. Management can add or update choices under Lists."
-              >
-                <select name="departmentId" defaultValue="" required className={inputClass}>
-                  <option value="">Select department</option>
-                  {data.departments.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Requested item">
-                <input name="requestItemName" required className={inputClass} />
-              </Field>
-              <Field label="Quantity" hint="Enter the number only.">
-                <input name="requestQuantity" required inputMode="decimal" className={inputClass} />
-              </Field>
-              <Field label="Unit of measure" hint="Choose a common unit or select Other.">
-                <ChoiceOrOtherField
-                  name="requestUnit"
-                  options={UNIT_OPTIONS}
-                  defaultValue="pcs"
-                  otherLabel="Enter unit"
-                />
-              </Field>
+              <div className="md:col-span-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Field label="Item" hint="Select from the list or type a new item.">
+                  <TypedSelectField
+                    name="requestItemName"
+                    options={ITEM_OPTIONS}
+                    placeholder="Select or type item"
+                    required
+                    maxLength={160}
+                  />
+                </Field>
+                <Field label="Description (optional)" hint="Select from the list or type a new description.">
+                  <TypedSelectField
+                    name="requestDescription"
+                    options={DESCRIPTION_OPTIONS}
+                    placeholder="Select or type description"
+                    maxLength={500}
+                  />
+                </Field>
+                <Field label="Cod" hint="c = crockery, h = housekeeping, r = repairs & maintenance, s = stationary.">
+                  <TypedSelectField
+                    name="requestCod"
+                    options={COD_OPTIONS}
+                    placeholder="Select or type code"
+                    maxLength={10}
+                  />
+                </Field>
+                {DEPT_COLUMNS.map((d) => (
+                  <Field key={d} label={d}>
+                    <input
+                      name={`requestDept${d.replace(/\s+/g, "")}`}
+                      inputMode="decimal"
+                      value={deptQuantities[d] ?? ""}
+                      onChange={(e) => {
+                        setDeptQuantities({ ...deptQuantities, [d]: e.target.value });
+                      }}
+                      className={inputClass}
+                    />
+                  </Field>
+                ))}
+                <Field label="Total">
+                  <input name="requestTotal" inputMode="decimal" value={String(deptTotal)} readOnly className={inputClass} />
+                </Field>
+                <Field label="Rate">
+                  <input
+                    name="requestRate"
+                    inputMode="decimal"
+                    value={requestRate}
+                    onChange={(e) => setRequestRate(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Amount">
+                  <input
+                    name="requestAmount"
+                    inputMode="decimal"
+                    value={String((deptTotal * Number(requestRate || 0)).toFixed(2))}
+                    readOnly
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
               <Field label="Remarks (optional)">
                 <input name="remarks" placeholder="Optional note" className={inputClass} />
               </Field>
