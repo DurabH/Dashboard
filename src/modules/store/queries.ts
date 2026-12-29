@@ -94,6 +94,17 @@ export interface StoreGRN {
   status: StoreGRNStatus;
 }
 
+export interface StoreReferenceValues {
+  prCostCenter: string[];
+  prGL: string[];
+  prItems: string[];
+  prNumber: string[];
+  grnType: string[];
+  grnItems: string[];
+  grnNumber: string[];
+  grnPONumber: string[];
+}
+
 export interface StoreData {
   requests: StoreRequest[];
   demandImports: StoreDemandImport[];
@@ -101,6 +112,7 @@ export interface StoreData {
   prs: StorePR[];
   grns: StoreGRN[];
   departments: StoreOption[];
+  referenceValues: StoreReferenceValues;
   error: string | null;
 }
 
@@ -122,6 +134,7 @@ export async function getStoreData(): Promise<StoreData> {
     grnItemsResult,
     departmentsResult,
     costCentersResult,
+    referenceValuesResult,
   ] = await Promise.all([
     supabase.from("store_inventory_items").select("id, name, unit"),
     supabase.from("store_requests")
@@ -140,17 +153,43 @@ export async function getStoreData(): Promise<StoreData> {
       .eq("status", "confirmed"),
     supabase.from("store_purchase_requisitions")
       .select("id, reference_no, demand_received_date, department_id, cost_center_id, pr_cost_center_code, gl_account, items_description, amount, pr_number, sent_back_to_procurement_date, remarks, status")
-      .order("demand_received_date", { ascending: false }),
+      .order("demand_received_date", { ascending: true })
+      .order("created_at", { ascending: true }),
     supabase.from("store_purchase_requisition_items")
       .select("requisition_id, item_name, quantity, unit, amount"),
     supabase.from("store_grns")
       .select("id, reference_no, invoice_received_date, department_id, grn_type, items_description, grn_number, amount, po_number, purchase_requisition_id, sent_back_to_procurement_date, remarks, status")
-      .order("invoice_received_date", { ascending: false }),
+      .order("invoice_received_date", { ascending: true })
+      .order("created_at", { ascending: true }),
     supabase.from("store_grn_items")
       .select("grn_id, inventory_item_id, quantity_received, unit"),
     supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
     supabase.from("cost_centers").select("id, code"),
+    supabase.from("store_register_reference_values")
+      .select("register_key, field_key, value")
+      .order("value"),
   ]);
+
+  const referenceValues: StoreReferenceValues = {
+    prCostCenter: [],
+    prGL: [],
+    prItems: [],
+    prNumber: [],
+    grnType: [],
+    grnItems: [],
+    grnNumber: [],
+    grnPONumber: [],
+  };
+  for (const row of referenceValuesResult.data ?? []) {
+    if (row.field_key === "cost_center") referenceValues.prCostCenter.push(row.value);
+    else if (row.field_key === "gl") referenceValues.prGL.push(row.value);
+    else if (row.field_key === "items") referenceValues.prItems.push(row.value);
+    else if (row.field_key === "pr_number") referenceValues.prNumber.push(row.value);
+    else if (row.field_key === "grn_type") referenceValues.grnType.push(row.value);
+    else if (row.field_key === "grn_items") referenceValues.grnItems.push(row.value);
+    else if (row.field_key === "grn_number") referenceValues.grnNumber.push(row.value);
+    else if (row.field_key === "po_number") referenceValues.grnPONumber.push(row.value);
+  }
 
   const results = [
     inventoryResult,
@@ -169,6 +208,7 @@ export async function getStoreData(): Promise<StoreData> {
       prs: [],
       grns: [],
       departments: departmentsResult.data ?? [],
+      referenceValues,
       error: "Could not load Store registers. Confirm migrations 0006_store.sql, 0010_store_procurement_registers.sql, and 0016_store_demand_documents.sql have been run in Supabase.",
     };
   }
@@ -324,6 +364,7 @@ export async function getStoreData(): Promise<StoreData> {
       status: row.status,
     })),
     departments: departmentsResult.data ?? [],
+    referenceValues,
     error: null,
   };
 }

@@ -100,7 +100,7 @@ export const createStorePRSchema = z.object({
 
 export const createStoreGRNSchema = z.object({
   invoiceReceivedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  departmentId: z.string().uuid().optional(),
+  departmentId: z.string().uuid(),
   purchaseRequisitionId: z.string().uuid().optional(),
   grnType: z.string().trim().min(1).max(80).default("goods"),
   grnNumber: z.string().trim().max(80).optional(),

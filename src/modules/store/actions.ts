@@ -531,7 +531,7 @@ export async function createStoreGRNAction(
   }
   const parsed = createStoreGRNSchema.safeParse({
     invoiceReceivedDate: formData.get("invoiceReceivedDate"),
-    departmentId: optional(formData.get("departmentId")),
+    departmentId: formData.get("departmentId"),
     purchaseRequisitionId: optional(formData.get("purchaseRequisitionId")),
     grnType: formData.get("grnType"),
     grnNumber: optional(formData.get("grnNumber")),
@@ -546,7 +546,7 @@ export async function createStoreGRNAction(
   const supabase = await createSupabaseServerClient();
   const { data: grn, error } = await supabase.from("store_grns").insert({
     invoice_received_date: parsed.data.invoiceReceivedDate,
-    department_id: parsed.data.departmentId ?? null,
+    department_id: parsed.data.departmentId,
     purchase_requisition_id: parsed.data.purchaseRequisitionId ?? null,
     grn_type: parsed.data.grnType,
     grn_number: parsed.data.grnNumber ?? null,
