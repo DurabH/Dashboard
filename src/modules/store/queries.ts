@@ -21,6 +21,7 @@ export interface StoreRequest {
   id: string;
   referenceNo: string;
   requestDate: string;
+  createdAt: string;
   departmentName: string | null;
   locationDepartment: string | null;
   requestedBy: string;
@@ -145,7 +146,7 @@ export async function getStoreData(): Promise<StoreData> {
   ] = await Promise.all([
     supabase.from("store_inventory_items").select("id, name, unit"),
     supabase.from("store_requests")
-      .select("id, reference_no, request_date, department_id, requested_by, remarks, status, physical_issue_status, source_request_number, designation, delivery_service_date, location_department, approval_progress, approval_history")
+      .select("id, reference_no, request_date, created_at, department_id, requested_by, remarks, status, physical_issue_status, source_request_number, designation, delivery_service_date, location_department, approval_progress, approval_history")
       .order("request_date", { ascending: true })
       .order("created_at", { ascending: true }),
     supabase.from("store_request_items")
@@ -330,6 +331,7 @@ export async function getStoreData(): Promise<StoreData> {
       id: row.id,
       referenceNo: row.reference_no,
       requestDate: row.request_date,
+      createdAt: row.created_at,
       departmentName: row.department_id ? departments.get(row.department_id) ?? null : null,
       locationDepartment: row.location_department,
       requestedBy: row.requested_by,

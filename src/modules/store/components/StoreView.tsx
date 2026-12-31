@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
+import React, {
+  useActionState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, Download, Filter, Printer, Search, X } from "lucide-react";
 import { useDashboard } from "@/shared/components/DashboardContext";
@@ -721,14 +728,16 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     submitStoreGRNForm,
     INITIAL_FORM_STATE
   );
-  const [dateFilterTouched, setDateFilterTouched] = useState(
-    () =>
-      datePreset !== "today" ||
-      Boolean(customRange.from) ||
-      Boolean(customRange.to)
-  );
+  const dateFilterTouched =
+    datePreset !== "today" ||
+    Boolean(customRange.from) ||
+    Boolean(customRange.to);
+  const [expandedPdfRequestId, setExpandedPdfRequestId] = useState<
+    string | null
+  >(null);
   const COD_OPTIONS = ["c", "h", "r", "s"] as const;
   const DEPT_COLUMNS = ["FMSD","Maintenance","DELL","ISD","DBS","FEAS","RIMS","Exam Branch","VS Office"] as const;
+const MANUAL_DEPT_COLUMNS = ["FMSD","Finance","F & D","Maintenance","FC","Admission","DELL","DDL","SSD","Islamic Study","FEAS","RIMS","Exam Branch","VC Office"] as const;
 
 const [deptQuantities, setDeptQuantities] = useState<Record<string, string>>({});
 const [requestRate, setRequestRate] = useState("");
@@ -786,18 +795,12 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     }]);
   }
 
-  useEffect(() => {
-    function handleDateChange() {
-      setDateFilterTouched(true);
-    }
-    window.addEventListener("dashboard-date-change", handleDateChange);
-    return () =>
-      window.removeEventListener("dashboard-date-change", handleDateChange);
-  }, []);
+
   const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
   const q = searchQuery.trim().toLowerCase();
   const inSavedDateRange = (value: string) =>
-    !dateFilterTouched || (value >= bounds.from && value <= bounds.to);
+    !dateFilterTouched ||
+    (value.split("T")[0] >= bounds.from && value.split("T")[0] <= bounds.to);
   const activeDepartmentNames = data.departments.map((item) => item.name);
   const filterOptions: Record<StoreFilterKey, string[]> = {
     prDepartment: getFilterOptions([
@@ -858,6 +861,42 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       item.departmentName?.toLowerCase().includes(q) ||
       item.locationDepartment?.toLowerCase().includes(q) ||
       item.items.some((line) => line.itemName.toLowerCase().includes(q)))
+  );
+  const pdfRequests = data.requests.filter((item) => Boolean(item.sourcePdf));
+  const manualRequests = data.requests.filter((item) => !item.sourcePdf);
+
+  const visiblePdfRequests = pdfRequests.filter((item) =>
+    inSavedDateRange(item.createdAt) &&
+    (!q ||
+      item.referenceNo.toLowerCase().includes(q) ||
+      item.requestedBy.toLowerCase().includes(q) ||
+      item.sourceRequestNumber?.toLowerCase().includes(q) ||
+      item.departmentName?.toLowerCase().includes(q) ||
+      item.locationDepartment?.toLowerCase().includes(q) ||
+      item.items.some((line) => line.itemName.toLowerCase().includes(q)))
+  );
+  const visibleManualRequests = manualRequests.filter((item) =>
+    inSavedDateRange(item.requestDate) &&
+    (!q ||
+      item.referenceNo.toLowerCase().includes(q) ||
+      item.requestedBy.toLowerCase().includes(q) ||
+      item.sourceRequestNumber?.toLowerCase().includes(q) ||
+      item.departmentName?.toLowerCase().includes(q) ||
+      item.locationDepartment?.toLowerCase().includes(q) ||
+      item.items.some((line) => line.itemName.toLowerCase().includes(q)))
+  );
+  const manualRequestItems = visibleManualRequests.flatMap((item) =>
+    item.items.map((line) => ({
+      itemName: line.itemName,
+      description: line.description ?? "",
+      departmentQuantities: (line.departmentQuantities as Record<string, number> | undefined) ?? {},
+      totalQuantity: line.quantity,
+      rate: line.rate ?? undefined,
+      amount: line.amount ?? undefined,
+      cod: line.code ?? undefined,
+      referenceNo: item.referenceNo,
+      createdAt: item.createdAt,
+    }))
   );
   const visiblePRs = data.prs.filter((item) =>
     inSavedDateRange(item.demandReceivedDate) &&
@@ -993,7 +1032,6 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     setSearchQuery("");
     setDatePreset("today");
     setCustomRange({ from: "", to: "" });
-    setDateFilterTouched(false);
   }
 
   const requestCount = data.requests.filter((item) => item.status !== "cancelled").length;
@@ -1215,104 +1253,424 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
           )}
           <StoreFeedbackToast state={requestState} />
           <StoreFeedbackToast state={issueState} />
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Dashboard ref / date</th>
-                  <th>Demand form / approvals</th>
-                  <th>Location / department</th>
-                  <th>Requested by</th>
-                  <th>Items</th>
-                  <th>Original PDF</th>
-                  <th>Physical issue status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visibleRequests.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3">
-                      <strong>{item.referenceNo}</strong><br />
-                      {formatDatePK(item.requestDate)}
-                    </td>
-                    <td>
-                      {item.sourceRequestNumber ?? "—"}<br />
-                      <span className="text-xs text-slate-500">
-                        Approvals: {item.approvalProgress}/5
-                      </span>
-                    </td>
-                    <td>{item.locationDepartment ?? item.departmentName ?? "—"}</td>
-                    <td>{item.requestedBy}</td>
-                    <td>
-                      {item.items.map((line) => {
-                        const details = [
-                          line.estimatedCost === null ? "" : `Estimated cost ${formatMoney(line.estimatedCost)}`,
-                          line.budgetHead ? `Budget head ${line.budgetHead}` : "",
-                          line.availableBudget ? `Available ${line.availableBudget}` : "",
-                          line.budgetType,
-                        ].filter(Boolean);
-
-                        return (
-                          <div key={line.id} className="mb-2 last:mb-0">
-                            <div>
-                              {line.itemName}: {formatQuantity(line.quantity)} {line.unit}
-                            </div>
-                            {details.length > 0 && (
-                              <div className="text-xs text-slate-500">
-                                {details.join(" · ")}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </td>
-                    <td>
-                      {item.sourcePdf ? (
-                        <a
-                          href={`/api/store/demand-files/${item.sourcePdf.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-[#0F2942] underline"
+          {visiblePdfRequests.length > 0 || pdfRequests.length > 0 ? (
+            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">PDF Entry Demands</h3>
+                  <p className="text-xs text-slate-500">
+                    Demands uploaded as PDF and confirmed from Cloudinary.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">Dashboard ref / date</th>
+                      <th className="px-3 py-3">Request ID</th>
+                      <th className="px-3 py-3">Request Date</th>
+                      <th className="px-3 py-3">Delivery Date</th>
+                      <th className="px-3 py-3">Initiated By</th>
+                      <th className="px-3 py-3">Items Description</th>
+                      <th className="px-3 py-3 text-center">Qty</th>
+                      <th className="px-3 py-3 text-center">Approvals</th>
+                      <th className="px-3 py-3">View PDF</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {visiblePdfRequests.map((item) => (
+                      <React.Fragment key={item.id}>
+                        <tr
+                          key={`${item.id}:main`}
+                          className="hover:bg-slate-50 cursor-pointer"
+                          onClick={() =>
+                            setExpandedPdfRequestId(
+                              expandedPdfRequestId === item.id ? null : item.id
+                            )
+                          }
                         >
-                          View PDF
-                        </a>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="pr-3">
-                      {canWrite && item.status !== "cancelled" ? (
-                        <form action={issueAction} className="flex min-w-52 items-center gap-2">
-                          <input type="hidden" name="requestId" value={item.id} />
-                          <select
-                            name="issueStatus"
-                            defaultValue={item.physicalIssueStatus}
-                            className={inputClass}
-                          >
-                            {ISSUE_STATUSES.map((status) => (
-                              <option key={status} value={status}>
-                                {STORE_PHYSICAL_ISSUE_STATUS_LABELS[status]}
-                              </option>
+                          <td className="px-4 py-3">
+                            <strong>{item.referenceNo}</strong><br />
+                            {formatDatePK(item.createdAt)}
+                          </td>
+                          <td className="px-3 py-3">
+                            {item.sourceRequestNumber ?? "—"}
+                          </td>
+                          <td className="px-3 py-3">
+                            {formatDatePK(item.requestDate)}
+                          </td>
+                          <td className="px-3 py-3">
+                            {item.deliveryServiceDate
+                              ? formatDatePK(item.deliveryServiceDate)
+                              : "—"}
+                          </td>
+                          <td className="px-3 py-3">{item.requestedBy}</td>
+                          <td className="px-3 py-3">
+                            {item.items.map((line) => (
+                              <div key={line.id} className="mb-1 last:mb-0 text-sm">
+                                {line.itemName}{line.description
+                                  ? ` — ${line.description}`
+                                  : ""}
+                              </div>
                             ))}
-                          </select>
-                          <button
-                            disabled={issuePending}
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 disabled:opacity-50"
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            {item.items.reduce(
+                              (sum, line) => sum + line.quantity,
+                              0
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span className={cn(
+                              "text-[11px] font-semibold uppercase px-2 py-0.5 rounded",
+                              item.approvalProgress === 0
+                                ? "text-amber-600 bg-amber-50"
+                                : item.approvalProgress >= 5
+                                  ? "text-emerald-600 bg-emerald-50"
+                                  : "text-blue-600 bg-blue-50"
+                            )}>
+                              {item.approvalProgress}/5
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            {item.sourcePdf ? (
+                              <a
+                                href={`/api/store/demand-files/${item.sourcePdf!.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-medium text-[#0F2942] underline text-sm"
+                              >
+                                View PDF
+                              </a>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">
+                                —
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                        {expandedPdfRequestId === item.id && (
+                          <tr key={`${item.id}:expanded`} className="bg-slate-50">
+                            <td colSpan={9} className="px-4 py-4">
+                              <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+                                <div className="grid gap-3 md:grid-cols-3">
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Dashboard Ref
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.referenceNo}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Request ID
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.sourceRequestNumber ?? "—"}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Upload Date
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {formatDatePK(item.createdAt)}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Request Date
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {formatDatePK(item.requestDate)}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Delivery / Service Date
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.deliveryServiceDate
+                                        ? formatDatePK(item.deliveryServiceDate)
+                                        : "—"}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Initiated By
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.requestedBy}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Designation
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.designation ?? "—"}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Location / Department
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.locationDepartment ??
+                                        item.departmentName ??
+                                        "—"}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Approval Progress
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.approvalProgress}/5
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">
+                                      Status
+                                    </p>
+                                    <p className="text-sm text-slate-900">
+                                      {item.status}
+                                    </p>
+                                  </div>
+                                  {item.remarks && (
+                                    <div className="space-y-1 md:col-span-2">
+                                      <p className="text-xs font-semibold text-slate-500 uppercase">
+                                        Remarks
+                                      </p>
+                                      <p className="text-sm text-slate-900">
+                                        {item.remarks}
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                                {item.items.length > 0 && (
+                                  <div className="md:col-span-3">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                                      Item Details
+                                    </p>
+                                    <table className="w-full text-left text-xs">
+                                      <thead className="bg-slate-100">
+                                        <tr>
+                                          <th className="px-2 py-1">Item</th>
+                                          <th className="px-2 py-1">Description</th>
+                                          <th className="px-2 py-1 text-center">Qty</th>
+                                          <th className="px-2 py-1 text-center">Unit</th>
+                                          <th className="px-2 py-1 text-right">Est. Cost</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-slate-100">
+                                        {item.items.map((line) => (
+                                          <tr key={line.id}>
+                                            <td className="px-2 py-1">
+                                              {line.itemName}
+                                            </td>
+                                            <td className="px-2 py-1">
+                                              {line.description ?? "—"}
+                                            </td>
+                                            <td className="px-2 py-1 text-center">
+                                              {formatQuantity(line.quantity)}
+                                            </td>
+                                            <td className="px-2 py-1 text-center">
+                                              {line.unit}
+                                            </td>
+                                            <td className="px-2 py-1 text-right">
+                                              {line.estimatedCost === null
+                                                ? "0.00"
+                                                : formatMoney(
+                                                    line.estimatedCost
+                                                  ).replace("PKR ", "")}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                                {item.approvalHistory.length > 0 && (
+                                  <div className="md:col-span-3">
+                                    <p className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                                      Approval History
+                                    </p>
+                                    <table className="w-full text-left text-xs">
+                                      <thead className="bg-slate-100">
+                                        <tr>
+                                          <th className="px-2 py-1">Approver</th>
+                                          <th className="px-2 py-1">Role</th>
+                                          <th className="px-2 py-1 text-center">Status</th>
+                                          <th className="px-2 py-1">Date & Time</th>
+                                          <th className="px-2 py-1">Remarks</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-slate-100">
+                                        {item.approvalHistory.map(
+                                          (entry, histIndex) => (
+                                            <tr key={histIndex}>
+                                              <td className="px-2 py-1">
+                                                {entry.approverName}
+                                              </td>
+                                              <td className="px-2 py-1">
+                                                {entry.approverRole}
+                                              </td>
+                                              <td className="px-2 py-1 text-center">
+                                                <span className={cn(
+                                                  "text-[11px] font-semibold uppercase px-1 py-0.5 rounded",
+                                                  entry.status === "approved"
+                                                    ? "text-emerald-600 bg-emerald-50"
+                                                    : entry.status === "pending"
+                                                      ? "text-amber-600 bg-amber-50"
+                                                      : "text-red-600 bg-red-50"
+                                                )}>
+                                                  {entry.status}
+                                                </span>
+                                              </td>
+                                              <td className="px-2 py-1">
+                                                {entry.dateTime}
+                                              </td>
+                                              <td className="px-2 py-1">
+                                                {entry.approvalRemarks ?? "—"}
+                                              </td>
+                                            </tr>
+                                          )
+                                        )}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                                <p className="text-[11px] text-slate-400 italic text-center">
+                                  Click the row again to collapse details.
+                                </p>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    ))}
+                    {visiblePdfRequests.length === 0 && (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-8 text-center text-sm text-slate-500">
+                          {pdfRequests.length === 0
+                            ? "No PDF entry demands have been saved yet."
+                            : "No PDF entry demands match the selected date range, search, and column filters."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+
+          {visibleManualRequests.length > 0 || manualRequests.length > 0 ? (
+            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Stationary, Housekeeping and General Items Demand for the month of January 2026
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Manual entry demands — quantities by department.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">Dashboard ref / date</th>
+                      <th className="px-2 py-2 text-center">S/No</th>
+                      <th className="px-2 py-2 text-center">Item</th>
+                      <th className="px-2 py-2 text-center">Description</th>
+                      <th className="px-2 py-2 text-center">FMSD</th>
+                      <th className="px-2 py-2 text-center">Finance</th>
+                      <th className="px-2 py-2 text-center">F &amp; D</th>
+                      <th className="px-2 py-2 text-center">Maintenance</th>
+                      <th className="px-2 py-2 text-center">FC</th>
+                      <th className="px-2 py-2 text-center">Admission</th>
+                      <th className="px-2 py-2 text-center">DELL</th>
+                      <th className="px-2 py-2 text-center">DDL</th>
+                      <th className="px-2 py-2 text-center">SSD</th>
+                      <th className="px-2 py-2 text-center">Islamic Study</th>
+                      <th className="px-2 py-2 text-center">FEAS</th>
+                      <th className="px-2 py-2 text-center">RIMS</th>
+                      <th className="px-2 py-2 text-center">Exam Branch</th>
+                      <th className="px-2 py-2 text-center">VC Office</th>
+                      <th className="px-2 py-2 text-center text-right">Total</th>
+                      <th className="px-2 py-2 text-center text-right">Rate</th>
+                      <th className="px-2 py-2 text-center text-right">Amount</th>
+                      <th className="px-2 py-2 text-center">Cod</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {manualRequestItems.map((row, index) => (
+                      <tr key={index} className="hover:bg-slate-50">
+                        <td className="px-4 py-3">
+                          <strong>{row.referenceNo}</strong><br />
+                          {formatDatePK(row.createdAt)}
+                        </td>
+                        <td className="px-2 py-2 text-center text-xs">{index + 1}</td>
+                        <td className="px-2 py-2 text-left text-xs">{row.itemName}</td>
+                        <td className="px-2 py-2 text-left text-xs">{row.description}</td>
+                        {MANUAL_DEPT_COLUMNS.map((dept) => (
+                          <td
+                            key={dept}
+                            className="px-2 py-2 text-center text-xs"
                           >
-                            Save
-                          </button>
-                        </form>
-                      ) : item.status === "cancelled" ? (
-                        "Cancelled"
-                      ) : (
-                        STORE_PHYSICAL_ISSUE_STATUS_LABELS[item.physicalIssueStatus]
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                            {row.departmentQuantities[dept] ?? "—"}
+                          </td>
+                        ))}
+                        <td className="px-2 py-2 text-center text-xs font-semibold">
+                          {row.totalQuantity}
+                        </td>
+                        <td className="px-2 py-2 text-right text-xs">
+                          {row.rate !== undefined ? row.rate.toFixed(2) : "—"}
+                        </td>
+                        <td className="px-2 py-2 text-right text-xs">
+                          {row.amount !== undefined ? row.amount.toFixed(2) : "—"}
+                        </td>
+                        <td className="px-2 py-2 text-center text-xs">
+                          {row.cod ?? "—"}
+                        </td>
+                      </tr>
+                    ))}
+                    {manualRequestItems.length === 0 && (
+                      <tr>
+                        <td colSpan={22} className="px-4 py-8 text-center text-sm text-slate-500">
+                          {manualRequests.length === 0
+                            ? "No manual entry demands have been saved yet."
+                            : "No manual entry demands match the selected date range, search, and column filters."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
         </section>
       )}
 
