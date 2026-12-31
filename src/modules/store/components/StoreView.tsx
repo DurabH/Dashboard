@@ -850,8 +850,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
   };
 
   const visibleRequests = data.requests.filter((item) =>
-    item.requestDate >= bounds.from &&
-    item.requestDate <= bounds.to &&
+    inSavedDateRange(item.requestDate) &&
     (!q ||
       item.referenceNo.toLowerCase().includes(q) ||
       item.requestedBy.toLowerCase().includes(q) ||

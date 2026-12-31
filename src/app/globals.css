@@ -162,4 +162,43 @@ body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  .store-register-table tr:hover {
+    background: transparent !important;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] {
+    background: #f8fafc !important;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] .grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] h6 {
+    font-size: 7pt !important;
+    margin-bottom: 4px !important;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] > div {
+    page-break-inside: avoid;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] > div > div {
+    page-break-inside: avoid;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] > div > div > div {
+    page-break-inside: avoid;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] > div > div > div > div {
+    page-break-inside: avoid;
+  }
+
+  .store-print-ready .store-register-table td[colspan="8"] > div > div > div > div > div {
+    page-break-inside: avoid;
+  }
 }

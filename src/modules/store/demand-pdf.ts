@@ -1,6 +1,24 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { z } from "zod";
 
+export const approvalHistoryItemSchema = z.object({
+  approverName: z.string(),
+  approverRole: z.string(),
+  status: z.string(),
+  dateTime: z.string(),
+  approvalRemarks: z.string(),
+  updateRemarks: z.string(),
+});
+
+export interface DemandApprovalEntry {
+  approverName: string;
+  approverRole: string;
+  status: string;
+  dateTime: string;
+  approvalRemarks: string;
+  updateRemarks: string;
+}
+
 export const demandPdfDraftSchema = z.object({
   requestDate: z.string(),
   requestedBy: z.string(),
@@ -11,6 +29,7 @@ export const demandPdfDraftSchema = z.object({
   locationDepartment: z.string(),
   approvalProgress: z.number().int().min(0).max(5).nullable()
     .transform((progress) => progress === 0 ? null : progress),
+  approvalHistory: z.array(approvalHistoryItemSchema).max(20).optional().default([]),
   items: z.array(z.object({
     itemName: z.string(),
     quantity: z.string(),
@@ -41,6 +60,7 @@ export interface DemandPdfDraft {
   deliveryServiceDate: string;
   locationDepartment: string;
   approvalProgress: number | null;
+  approvalHistory: DemandApprovalEntry[];
   items: DemandPdfItem[];
 }
 
@@ -70,6 +90,7 @@ export function emptyDemandPdfDraft(): DemandPdfDraft {
     deliveryServiceDate: "",
     locationDepartment: "",
     approvalProgress: null,
+    approvalHistory: [],
     items: [{
       itemName: "",
       quantity: "",
@@ -291,6 +312,102 @@ function parseItemsFromLayout(pages: PdfTextFragment[][]): DemandPdfItem[] {
   return items;
 }
 
+function parseApprovalHistoryFromLayout(
+  pages: PdfTextFragment[][]
+): DemandApprovalEntry[] {
+  const entries: DemandApprovalEntry[] = [];
+
+  for (const fragments of pages) {
+    const lines = groupTextLines(fragments);
+    const headerIndex = lines.findIndex((line) => {
+      const text = lineText(line);
+      return /approver\s+name/i.test(text) && /\bstatus\b/i.test(text);
+    });
+    if (headerIndex < 0) continue;
+
+    const header = lines[headerIndex];
+    const headerX = (pattern: RegExp) =>
+      header.parts.find((part) => pattern.test(part.text))?.x;
+
+    const approverX = headerX(/approver/i) ?? 0;
+    const statusX = headerX(/status/i);
+    const dateTimeX = headerX(/date/i);
+    const approvalRemarksX = headerX(/approval\s*remarks|approval/i);
+    const updateRemarksX = headerX(/update\s*remarks|update/i);
+
+    if (
+      statusX === undefined ||
+      dateTimeX === undefined ||
+      approvalRemarksX === undefined ||
+      updateRemarksX === undefined
+    ) {
+      continue;
+    }
+
+    const footerLine = lines.slice(headerIndex + 1).find((line) =>
+      /riphah\s+international\s+university\s+—|generated\s+on/i.test(
+        lineText(line)
+      )
+    );
+    const endY = footerLine ? footerLine.y : -1;
+
+    const statusMarkers = fragments
+      .filter(
+        (fragment) =>
+          fragment.y < header.y &&
+          fragment.y > endY &&
+          fragment.x >= statusX - 8 &&
+          fragment.x < dateTimeX - 4 &&
+          /^(approved|pending|rejected|returned|cancelled)$/i.test(
+            normalizeText(fragment.text)
+          )
+      )
+      .sort((a, b) => b.y - a.y);
+
+    for (let index = 0; index < statusMarkers.length; index += 1) {
+      const marker = statusMarkers[index];
+      const next = statusMarkers[index + 1];
+      const topY = index === 0 ? header.y : marker.y + 10;
+      const bottomY = next ? next.y + 10 : endY;
+
+      const readColumnLines = (startX: number, endX: number) => {
+        const colFragments = fragments.filter(
+          (fragment) =>
+            fragment.y < topY &&
+            fragment.y > bottomY &&
+            fragment.x >= startX &&
+            fragment.x < endX
+        );
+        return groupTextLines(colFragments)
+          .map((line) => lineText(line))
+          .filter(Boolean);
+      };
+
+      const approverLines = readColumnLines(approverX - 4, statusX - 4);
+      const dateLines = readColumnLines(dateTimeX - 4, approvalRemarksX - 4);
+      const approvalRemarkLines = readColumnLines(
+        approvalRemarksX - 4,
+        updateRemarksX - 4
+      );
+      const updateRemarkLines = readColumnLines(
+        updateRemarksX - 4,
+        Number.POSITIVE_INFINITY
+      );
+
+      entries.push({
+        approverName: approverLines[0] ?? "",
+        approverRole: approverLines.slice(1).join(" "),
+        status: normalizeText(marker.text),
+        dateTime: dateLines.join(" "),
+        approvalRemarks: approvalRemarkLines.join(" "),
+        updateRemarks: updateRemarkLines.join(" "),
+      });
+    }
+  }
+
+  return entries;
+}
+
 export function parseDemandPdfText(
   text: string,
   pages?: PdfTextFragment[][]
@@ -358,6 +475,11 @@ export function parseDemandPdfText(
   data.items = parsedItems.length > 0
     ? parsedItems
     : [emptyDemandPdfDraft().items[0]];
+   data.approvalHistory = pages ? parseApprovalHistoryFromLayout(pages) : [];
+   const approvedCount = data.approvalHistory.filter(
+     (entry) => entry.status.toLowerCase() === "approved"
+   ).length;
+   data.approvalProgress = approvedCount > 0 ? approvedCount : null;
 
   const warnings: string[] = [];
   if (!data.requestedBy || !data.requestDate) {
@@ -390,8 +512,10 @@ export async function extractDemandPdfText(
     }
   }
 
+  const pdfBytes = Buffer.isBuffer(bytes) ? new Uint8Array(bytes) : bytes;
+
   const loadingTask = getDocument({
-    data: bytes,
+    data: pdfBytes,
     useSystemFonts: true,
     disableFontFace: true,
   });

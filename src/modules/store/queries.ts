@@ -8,6 +8,7 @@ import type {
 import {
   demandPdfDraftSchema,
   emptyDemandPdfDraft,
+  type DemandApprovalEntry,
   type DemandPdfDraft,
 } from "@/modules/store/demand-pdf";
 
@@ -27,6 +28,7 @@ export interface StoreRequest {
   designation: string | null;
   deliveryServiceDate: string | null;
   approvalProgress: number;
+  approvalHistory: DemandApprovalEntry[];
   remarks: string | null;
   status: StoreRequestStatus;
   physicalIssueStatus: StorePhysicalIssueStatus;
@@ -34,8 +36,13 @@ export interface StoreRequest {
   items: Array<{
     id: string;
     itemName: string;
+    description: string | null;
+    code: string | null;
     quantity: number;
     unit: string;
+    rate: number;
+    amount: number;
+    departmentQuantities: Record<string, number>;
     estimatedCost: number | null;
     budgetHead: string | null;
     availableBudget: string | null;
@@ -138,10 +145,11 @@ export async function getStoreData(): Promise<StoreData> {
   ] = await Promise.all([
     supabase.from("store_inventory_items").select("id, name, unit"),
     supabase.from("store_requests")
-      .select("id, reference_no, request_date, department_id, requested_by, remarks, status, physical_issue_status, source_request_number, designation, delivery_service_date, location_department, approval_progress")
-      .order("request_date", { ascending: false }),
+      .select("id, reference_no, request_date, department_id, requested_by, remarks, status, physical_issue_status, source_request_number, designation, delivery_service_date, location_department, approval_progress, approval_history")
+      .order("request_date", { ascending: true })
+      .order("created_at", { ascending: true }),
     supabase.from("store_request_items")
-      .select("id, request_id, item_name, quantity, unit, estimated_cost, budget_head, available_budget, budget_type"),
+      .select("id, request_id, item_name, description, code, quantity, unit, rate, amount, department_quantities, estimated_cost, budget_head, available_budget, budget_type"),
     supabase.from("store_demand_imports")
       .select("id, source_file_name, status, extracted_data, extraction_warning, upload_error, uploaded_by, confirmed_request_id, created_at, updated_at")
       .neq("status", "confirmed")
@@ -226,11 +234,28 @@ export async function getStoreData(): Promise<StoreData> {
   const itemsByRequest = new Map<string, StoreRequest["items"]>();
   for (const row of requestItemsResult.data ?? []) {
     const items = itemsByRequest.get(row.request_id) ?? [];
+    const rawDeptQty =
+      row.department_quantities &&
+      typeof row.department_quantities === "object" &&
+      !Array.isArray(row.department_quantities)
+        ? (row.department_quantities as Record<string, unknown>)
+        : {};
+    const departmentQuantities: Record<string, number> = {};
+    for (const [k, v] of Object.entries(rawDeptQty)) {
+      const n = typeof v === "string" || typeof v === "number" ? numberValue(v) : 0;
+      if (n > 0) departmentQuantities[k] = n;
+    }
+
     items.push({
       id: row.id,
       itemName: row.item_name,
+      description: row.description ?? null,
+      code: row.code ?? null,
       quantity: numberValue(row.quantity),
       unit: row.unit,
+      rate: numberValue(row.rate),
+      amount: numberValue(row.amount),
+      departmentQuantities,
       estimatedCost: row.estimated_cost === null ? null : numberValue(row.estimated_cost),
       budgetHead: row.budget_head,
       availableBudget: row.available_budget,
@@ -312,6 +337,7 @@ export async function getStoreData(): Promise<StoreData> {
       designation: row.designation,
       deliveryServiceDate: row.delivery_service_date,
       approvalProgress: row.approval_progress,
+      approvalHistory: Array.isArray(row.approval_history) ? row.approval_history : [],
       remarks: row.remarks,
       status: row.status,
       physicalIssueStatus: row.physical_issue_status,

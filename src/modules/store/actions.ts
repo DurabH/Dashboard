@@ -145,6 +145,7 @@ export async function confirmStoreDemandImportAction(
   }
 
   const rawItems = parseItems(formData.get("items"));
+  const rawApprovalHistory = formData.get("approvalHistory");
   const parsed = confirmStoreDemandImportSchema.safeParse({
     importId: formData.get("importId"),
     requestDate: formData.get("requestDate"),
@@ -155,6 +156,7 @@ export async function confirmStoreDemandImportAction(
     deliveryServiceDate: optional(formData.get("deliveryServiceDate")),
     locationDepartment: optional(formData.get("locationDepartment")),
     approvalProgress: formData.get("approvalProgress"),
+    approvalHistory: typeof rawApprovalHistory === "string" ? JSON.parse(rawApprovalHistory) : rawApprovalHistory,
     items: rawItems,
   });
   if (!parsed.success) {
@@ -216,6 +218,19 @@ export async function confirmStoreDemandImportAction(
       ok: false,
       message: `Could not confirm the demand${error?.code ? ` (${error.code})` : "."}`,
     };
+  }
+
+  if (parsed.data.approvalHistory.length > 0) {
+    const { error: historyError } = await supabase
+      .from("store_requests")
+      .update({ approval_history: parsed.data.approvalHistory })
+      .eq("id", requestId);
+    if (historyError) {
+      console.error("Could not save approval history for confirmed demand:", {
+        requestId,
+        code: historyError.code,
+      });
+    }
   }
 
   await writeAuditLog({

@@ -239,6 +239,7 @@ Rules `[Proposed]`:
 - `[Confirmed]` Store demand PDFs are uploaded as authenticated Cloudinary assets and served through a backend route after checking uploader/management access. No direct Cloudinary URL is exposed to staff.
 - `[Confirmed]` Uploader or Developer can cancel an unconfirmed demand draft; its original PDF and audit history are retained. Confirmed requests are outside this cancellation action.
 - `[Confirmed]` The Cloudinary API secret remains server-side; eligible staff view demand PDFs only through the dashboard.
+- `[Confirmed]` **Log redaction:** Never log full request headers, passwords, tokens, or raw salary/financial rows—log only IDs, action names, and error codes.
 
 ## 12. Quality Requirements [Confirmed]
 Loading, skeleton, and empty states; clear errors; form validation; custom 404; Privacy Policy and Terms pages; analytics, error tracking, and monitoring without sensitive data; pagination; indexes; no N+1 queries; sensible caching; lazy loading; optimistic updates only with error recovery. Private pages are not indexed by search engines.
@@ -264,13 +265,13 @@ Answered / resolved so far:
 - **Q5 (Manager vs. Deputy Manager access):** Same access for both (view all, filtered per-employee exports, add employees, dual-approval delete) `[Confirmed]`.
 - **Q6 (Administrator permissions):** Full overall authority as developer and administrator `[Confirmed]`.
 - **Q8 (Where to start):** Start with the basic foundation so the system works in flow `[Confirmed]`.
+- **Q11 (SAP vs. Dashboard):** SAP is outside our scope and not reconciled; the main goal is a single dashboard holding all Administration Department records `[Confirmed]`.
 
 Still open (to confirm when reaching the relevant step):
 1. What are the exact fields/steps needed for salary and utility records when building Finance? (Q3)
 2. Which KPI numbers do managers want to see first on the overview? (Q7)
 3. Will old Excel data be imported, or will records start from a cut-off date? (Q9)
 4. What hosting, Cloudinary plan, and document-retention rules does the university require? (Q10)
-5. Which system is the official record when this dashboard and SAP or Excel disagree? (Q11)
 
 ## 16. Order of Work
 1. `[Confirmed]` Skip formal senior-management design/diagram review deliverables; the agent handles technical and UI design directly in small, verifiable steps.
@@ -338,6 +339,8 @@ Still open (to confirm when reaching the relevant step):
   - Upload, retry, cancellation, confirmation, and validation messages appear as dismissible popups that auto-dismiss after 3.5 seconds.
   - Image-only/scanned PDFs are not OCR-processed yet and require manual completion. Uploads are limited to 10 MB and automated extraction to 20 pages.
   - Cloudinary credentials are configured locally; never share them. Free accounts must enable PDF delivery in Cloudinary Security settings before testing.
+  - **Download PDF Demands / Download Manual Demands**: both buttons now generate a PDF matching the `document (5).pdf` form layout — header (Procurement Demand Request Form, Riphah International University / IIMCT, reference number, Official Document), Section 1 Request Information, Section 2 Item Details table (Sr, Item Description, Qty, Unit, Est. Cost, Budget Head, Available Budget, Budget Type), Section 3 End User Remarks, Section 4 Approval History table. Saved via jsPDF client-side. The Manual Demands download button was previously a no-op; it now downloads all visible manual entry records in the same format.
+  - **Expandable record rows**: clicking any Department Request row (PDF or Manual entry) expands a detail panel below showing all fields (Request ID, Dashboard Ref, dates, Requested By, Designation, Delivery/Service Date, Location/Department, Approval Progress, Physical Issue Status, Status, Remarks), a full Item Details table, and an Approval History table. Clicking the same row again collapses it.
   - Full-repository lint still reports existing `require()` errors in `scripts/generate_project_report.js`; that unrelated script was not changed.
 - **Remaining (see Section 16 for phase scope):**
   - Owner: Smoke-test single-entry recording, date-range PDF, Excel export, Finance review, and fund replenishment in the live app. Migration 0008 and the read-only database checks are complete; use a real expense or a controlled test environment.
@@ -347,4 +350,4 @@ Still open (to confirm when reaching the relevant step):
   - Shared date filtering now supports Today, Yesterday, This Month, Last Month, and a custom from/to range. Overview employee-module buttons generate per-employee PDF reports for the active range; modules not yet implemented produce a PDF stating that no records are available.
   - Future Store scope: implement full inventory and stock workflows, including stock checks, receipt/partial-delivery transactions, and stock issue updates; current Store registers deliberately do not change inventory.
   - Confirm the open Maintenance complaint-tracking and work-assignment requirements and any formal Store approval workflow; build the remaining operational modules (`finance`, `technical`) and complete Manager/DM filtered exports. The Finance module should focus on Adnan's separate utility-bill logbook and SAP/Excel expenditure records.
-  - Pre-production hardening: password reset / change-password flow, login rate limiting, security headers in `next.config.ts`, tested DB & Cloudinary document backups, production Supabase/Cloudinary plans, and key rotation. Add free local OCR for image-only PDFs if required.
+  - Pre-production hardening (before going live): security headers in `next.config.ts`, login/upload rate limiting, password reset flow, MFA and API key rotation on Supabase, GitHub, and Cloudinary, tested DB & Cloudinary document backups, production Supabase/Cloudinary plans, and optional local OCR for scanned PDFs.

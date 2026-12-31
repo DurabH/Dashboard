@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Upload, X } from "lucide-react";
+import { AlertCircle, Check, FileText, Loader2, Upload, X } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -142,10 +142,12 @@ function DemandDraftReview({
   draft,
   user,
   onFeedback,
+  onDone,
 }: {
   draft: StoreDemandImport;
   user: StoreAccessProfile;
   onFeedback: (result: StoreActionState | null) => void;
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const canEdit = canEditDemandImport(user, draft.uploadedBy);
@@ -161,7 +163,10 @@ function DemandDraftReview({
       void cancelStoreDemandImportAction(draft.id)
         .then((result) => {
           onFeedback(result);
-          if (result.ok) router.refresh();
+          if (result.ok) {
+            onDone?.();
+            router.refresh();
+          }
         })
         .catch((error: unknown) => {
           console.error("Demand cancellation failed:", {
@@ -197,6 +202,7 @@ function DemandDraftReview({
 
   function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Validate: check if approvalProgress matches the actual approved count in history
     if (values.approvalProgress === null) {
       onFeedback({
         ok: false,
@@ -204,13 +210,31 @@ function DemandDraftReview({
       });
       return;
     }
+    // Show validation feedback if mismatch
+    if (values.approvalHistory.length > 0 && values.approvalProgress !== null) {
+      const approvedCount = values.approvalHistory.filter(
+        (entry) => entry.status.toLowerCase() === "approved"
+      ).length;
+      if (values.approvalProgress !== approvedCount) {
+        onFeedback({
+          ok: false,
+          message: `Approval progress (${values.approvalProgress}/5) does not match the number of "approved" entries in history (${approvedCount}/5). Please adjust.`,
+        });
+        return;
+      }
+    }
+    // Continue with form submission
     const formData = new FormData(event.currentTarget);
-    formData.set("items", JSON.stringify(values.items));
+     formData.set("items", JSON.stringify(values.items));
+     formData.set("approvalHistory", JSON.stringify(values.approvalHistory));
     startSaving(() => {
       void confirmStoreDemandImportAction(formData)
         .then((result) => {
           onFeedback(result);
-          if (result.ok) router.refresh();
+          if (result.ok) {
+            onDone?.();
+            router.refresh();
+          }
         })
         .catch((error: unknown) => {
           console.error("Demand confirmation failed:", {
@@ -233,7 +257,10 @@ function DemandDraftReview({
       void retryStoreDemandPdfExtractionAction(draft.id)
         .then((result) => {
           onFeedback(result);
-          if (result.ok) router.refresh();
+          if (result.ok) {
+            onDone?.();
+            router.refresh();
+          }
         })
         .catch((error: unknown) => {
           console.error("Demand PDF extraction retry failed:", {
@@ -394,18 +421,49 @@ function DemandDraftReview({
                     <option value={4}>4 of 5 approved</option>
                     <option value={5}>All (5 of 5)</option>
                   </select>
-                </Field>
-                <Field label="End user remarks">
-                  <textarea
-                    name="remarks"
-                    rows={2}
-                    maxLength={2000}
-                    value={values.remarks}
-                    onChange={(event) => updateValue("remarks", event.target.value)}
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
+                 </Field>
+                 <Field label="End user remarks">
+                   <textarea
+                     name="remarks"
+                     rows={2}
+                     maxLength={2000}
+                     value={values.remarks}
+                     onChange={(event) => updateValue("remarks", event.target.value)}
+                     className={inputClass}
+                   />
+                 </Field>
+               </div>
+
+               <div className="space-y-3">
+                 <h5 className="text-sm font-semibold text-slate-800">Approval History</h5>
+                 <p className="text-xs text-slate-500">
+                   Approvers and their decisions as parsed from the PDF.
+                 </p>
+                   {values.approvalHistory.length > 0 ? (
+                     <div className="flex flex-wrap gap-2">
+                       {values.approvalHistory.map((entry, index) => (
+                         <div key={index} className="min-w-[160px] rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                             <span className="text-xs font-medium text-slate-800">{entry.approverName}</span>
+                             <span className="text-[11px] text-slate-500">({entry.approverRole})</span>
+                           </div>
+                           <div className="mt-1 flex items-center gap-1.5">
+                             <span className={cn("text-[11px] font-semibold uppercase", entry.status === "approved" ? "text-emerald-600" : entry.status === "pending" ? "text-amber-600" : "text-red-600")}>
+                               {entry.status}
+                             </span>
+                             <span className="text-[11px] text-slate-400">·</span>
+                             <span className="text-[11px] text-slate-500">{entry.dateTime}</span>
+                           </div>
+                           {entry.approvalRemarks && (
+                             <p className="mt-1 text-[11px] text-slate-500">{entry.approvalRemarks}</p>
+                           )}
+                         </div>
+                       ))}
+                     </div>
+                   ) : (
+                     <p className="text-xs text-slate-500 italic">No approval history detected in the PDF.</p>
+                   )}
+               </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -542,6 +600,8 @@ export function DemandPdfManager({
     (item) => item.status !== "confirmed" && item.status !== "cancelled"
   );
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
+  const [modalImportId, setModalImportId] = useState<string | null>(null);
   const [toast, setToast] = useState<DemandToast | null>(null);
   const toastId = useRef(0);
   const activeUploadRef = useRef<{
@@ -554,6 +614,17 @@ export function DemandPdfManager({
     const timeout = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  useEffect(() => {
+    if (!modalImportId) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && uploadingId === null) {
+        setModalImportId(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [modalImportId, uploadingId]);
 
   function showFeedback(result: StoreActionState | null) {
     if (!result?.message) {
@@ -572,6 +643,8 @@ export function DemandPdfManager({
     const controller = new AbortController();
     activeUploadRef.current = { importId, controller };
     setUploadingId(retryId ?? "new");
+    setUploadingFileName(file.name);
+    setModalImportId(importId);
     showFeedback(null);
 
     try {
@@ -602,6 +675,7 @@ export function DemandPdfManager({
           ok: true,
           message: "Upload cancelled. Any created draft is being marked cancelled.",
         });
+        setModalImportId(null);
         router.refresh();
         return;
       }
@@ -617,6 +691,7 @@ export function DemandPdfManager({
         activeUploadRef.current = null;
       }
       setUploadingId(null);
+      setUploadingFileName(null);
     }
   }
 
@@ -626,9 +701,14 @@ export function DemandPdfManager({
 
     activeUpload.controller.abort();
     const result = await cancelStoreDemandImportAction(activeUpload.importId);
+    setModalImportId(null);
     showFeedback(result);
     router.refresh();
   }
+
+  const activeModalDraft = modalImportId
+    ? pendingImports.find((item) => item.id === modalImportId) ?? null
+    : null;
 
   return (
     <section className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -647,17 +727,8 @@ export function DemandPdfManager({
             disabled={uploadingId !== null}
             onSelect={(file) => void uploadPdf(file)}
           />
-          {uploadingId !== null && (
-            <button
-              type="button"
-              onClick={() => void cancelActiveUpload()}
-              className="rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50"
-            >
-              Cancel upload
-            </button>
-          )}
           <p className="text-xs text-slate-500">
-            Selecting a PDF starts upload and extraction automatically. Maximum size: 10 MB.
+            Selecting a PDF opens a review popup automatically. Maximum size: 10 MB.
           </p>
         </div>
       )}
@@ -665,34 +736,158 @@ export function DemandPdfManager({
       <Feedback toast={toast} onDismiss={() => setToast(null)} />
 
       {pendingImports.length > 0 && (
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-slate-800">Pending PDF reviews</h4>
-          {pendingImports.map((draft) => {
-            const editable = canEditDemandImport(user, draft.uploadedBy);
-            return (
-              <div key={`${draft.id}:${draft.updatedAt}`} className="space-y-3">
-                {(draft.status === "failed" || draft.status === "uploading") && editable && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-white p-3">
-                    <p className="text-sm text-slate-700">
-                      Retry upload for <span className="font-medium">{draft.fileName}</span>
-                    </p>
-                    <PdfPickerButton
-                      secondary
-                      label={uploadingId === draft.id ? "Retrying upload..." : "Choose replacement PDF"}
-                      disabled={uploadingId !== null}
-                      onSelect={(file) => void uploadPdf(file, draft.id)}
-                    />
-                  </div>
-                )}
-                <DemandDraftReview
+        <div className="space-y-2.5">
+          <h4 className="text-sm font-semibold text-slate-800">
+            Pending PDF reviews ({pendingImports.length})
+          </h4>
+          <div className="grid gap-3 md:grid-cols-2">
+            {pendingImports.map((draft) => {
+              const editable = canEditDemandImport(user, draft.uploadedBy);
+              return (
+                <div
                   key={`${draft.id}:${draft.updatedAt}`}
-                  draft={draft}
-                  user={user}
-                  onFeedback={showFeedback}
-                />
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <div className="rounded-lg bg-slate-100 p-2 text-[#0F2942]">
+                      <FileText className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">
+                        {draft.fileName}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {formatDatePK(draft.createdAt.slice(0, 10))} ·{" "}
+                        {draft.status === "needs_review" ? "Needs review" : "Upload needs retry"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`/api/store/demand-files/${draft.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      View PDF
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setModalImportId(draft.id)}
+                      className="rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#163a5c]"
+                    >
+                      {editable ? "Review & Confirm" : "View Draft"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Upload & Review Modal Popup */}
+      {modalImportId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Demand PDF upload and review"
+          onClick={() => {
+            if (uploadingId === null) setModalImportId(null);
+          }}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F2942] text-white">
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    {uploadingId !== null
+                      ? "Uploading & Extracting Demand PDF"
+                      : activeModalDraft?.fileName ?? "Demand PDF Review"}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {uploadingId !== null
+                      ? uploadingFileName ?? "Processing PDF..."
+                      : "Review extracted details before saving to Department Requests"}
+                  </p>
+                </div>
               </div>
-            );
-          })}
+
+              {uploadingId === null && (
+                <button
+                  type="button"
+                  onClick={() => setModalImportId(null)}
+                  aria-label="Close popup"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-y-auto p-5">
+              {uploadingId !== null ? (
+                <div className="flex flex-col items-center justify-center space-y-4 py-10 text-center">
+                  <Loader2
+                    className="h-9 w-9 animate-spin text-[#0F2942]"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-slate-900">
+                      Uploading PDF and extracting demand fields...
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      The review form will appear here automatically in a moment.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void cancelActiveUpload()}
+                    className="rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50"
+                  >
+                    Cancel upload
+                  </button>
+                </div>
+              ) : activeModalDraft ? (
+                <div className="space-y-4">
+                  {(activeModalDraft.status === "failed" ||
+                    activeModalDraft.status === "uploading") &&
+                    canEditDemandImport(user, activeModalDraft.uploadedBy) && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                        <p className="text-sm text-slate-700">
+                          Retry upload for{" "}
+                          <span className="font-medium">{activeModalDraft.fileName}</span>
+                        </p>
+                        <PdfPickerButton
+                          secondary
+                          label="Choose replacement PDF"
+                          disabled={uploadingId !== null}
+                          onSelect={(file) => void uploadPdf(file, activeModalDraft.id)}
+                        />
+                      </div>
+                    )}
+                  <DemandDraftReview
+                    key={`${activeModalDraft.id}:${activeModalDraft.updatedAt}`}
+                    draft={activeModalDraft}
+                    user={user}
+                    onFeedback={showFeedback}
+                    onDone={() => setModalImportId(null)}
+                  />
+                </div>
+              ) : (
+                <div className="py-8 text-center text-sm text-slate-500">
+                  No pending draft selected. Close this popup to pick another file.
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </section>

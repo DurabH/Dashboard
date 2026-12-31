@@ -139,6 +139,14 @@ export const confirmStoreDemandImportSchema = z.object({
       .regex(/^[0-5]$/, "Select Approval progress before confirming.")
       .transform(Number)
   ),
+  approvalHistory: z.array(z.object({
+    approverName: z.string().trim().min(1).max(120),
+    approverRole: z.string().trim().min(1).max(120),
+    status: z.string().trim().min(1).max(40),
+    dateTime: z.string().trim().max(120),
+    approvalRemarks: z.string().trim().max(500).optional().or(z.literal("")),
+    updateRemarks: z.string().trim().max(500).optional().or(z.literal("")),
+  })).max(20).default([]),
   items: z.array(z.object({
     itemName: z.string().trim().min(2).max(300),
     quantity: positiveQuantity,
