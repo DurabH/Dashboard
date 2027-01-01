@@ -20,10 +20,24 @@ body {
   display: none;
 }
 
+.store-demand-print-target {
+  display: none;
+}
+
 @media print {
   @page {
     size: landscape;
     margin: 0;
+  }
+
+  @page store-demand-pdf-page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  @page store-demand-manual-page {
+    size: A4 landscape;
+    margin: 7mm;
   }
 
   html:has(.store-print-ready),
@@ -110,6 +124,240 @@ body {
     border: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
+  }
+
+  body:has(.store-demand-pdf-print) .store-print-ready,
+  body:has(.store-demand-manual-print) .store-print-ready {
+    padding: 0 !important;
+  }
+
+  .store-demand-pdf-print {
+    page: store-demand-pdf-page;
+    font-family: Arial, sans-serif;
+    color: #0f172a;
+  }
+
+  .store-demand-print-document {
+    width: 100%;
+    min-height: 260mm;
+    display: flex;
+    flex-direction: column;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .store-demand-print-document:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .store-demand-form-header {
+    display: grid;
+    grid-template-columns: 15mm 1fr auto;
+    align-items: center;
+    gap: 4mm;
+    border-bottom: 2px solid #0f2942;
+    padding-bottom: 4mm;
+  }
+
+  .store-demand-form-header img {
+    width: 14mm;
+    height: 14mm;
+    object-fit: contain;
+  }
+
+  .store-demand-form-header h1 {
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  .store-demand-form-header p {
+    color: #475569;
+    font-size: 8pt;
+  }
+
+  .store-demand-form-header h2 {
+    margin-top: 2mm;
+    color: #0f2942;
+    font-size: 12pt;
+    font-weight: 700;
+  }
+
+  .store-demand-form-reference {
+    display: grid;
+    gap: 2mm;
+    text-align: right;
+    font-size: 8pt;
+  }
+
+  .store-demand-form-reference span {
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .store-demand-form-section {
+    margin-top: 5mm;
+    break-inside: avoid;
+  }
+
+  .store-demand-form-section h3 {
+    margin-bottom: 2mm;
+    padding: 2mm 3mm;
+    background: #0f2942;
+    color: #fff;
+    font-size: 8.5pt;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-form-section table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .store-demand-form-section th,
+  .store-demand-form-section td {
+    border: 1px solid #cbd5e1;
+    padding: 2mm;
+    vertical-align: top;
+    font-size: 7.5pt;
+    overflow-wrap: anywhere;
+  }
+
+  .store-demand-info-table th {
+    width: 19%;
+    background: #f1f5f9;
+    color: #334155;
+    text-align: left;
+  }
+
+  .store-demand-item-table thead th,
+  .store-demand-form-section:last-of-type thead th {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: left;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-form-section td small {
+    display: block;
+    margin-top: 1mm;
+    color: #64748b;
+  }
+
+  .store-demand-remarks {
+    min-height: 12mm;
+    border: 1px solid #cbd5e1;
+    border-left: 3px solid #0f2942;
+    padding: 3mm;
+    font-size: 8pt;
+    white-space: pre-wrap;
+  }
+
+  .store-demand-form-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    margin-top: auto;
+    padding-top: 4mm;
+    color: #475569;
+    font-size: 7pt;
+    border-top: 1px solid #cbd5e1;
+  }
+
+  .store-demand-manual-print {
+    page: store-demand-manual-page;
+    color: #0f172a;
+  }
+
+  .store-manual-print-heading {
+    margin-bottom: 4mm;
+    text-align: center;
+  }
+
+  .store-manual-print-heading h1 {
+    font-size: 11pt;
+    font-weight: 700;
+  }
+
+  .store-demand-manual-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 6.2pt;
+  }
+
+  .store-demand-manual-table th,
+  .store-demand-manual-table td {
+    border: 1px solid #111827;
+    padding: 1.2mm 0.6mm;
+    text-align: center;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  .store-demand-manual-table th {
+    background: #e2e8f0;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-manual-table th:nth-child(2),
+  .store-demand-manual-table th:nth-child(3),
+  .store-demand-manual-table tbody td:nth-child(2),
+  .store-demand-manual-table tbody td:nth-child(3),
+  .store-demand-manual-table tfoot td:nth-child(2) {
+    text-align: left;
+  }
+
+  .store-demand-manual-table thead {
+    display: table-header-group;
+  }
+
+  .store-demand-manual-table tfoot {
+    display: table-row-group;
+    font-weight: 700;
+  }
+
+  .store-demand-manual-table tfoot .store-manual-summary-row td:first-child,
+  .store-demand-manual-table tfoot .store-manual-summary-row td:last-child {
+    border: 0;
+    background: transparent;
+  }
+
+  .store-demand-manual-table tfoot .store-manual-summary-row td:nth-child(2) {
+    text-align: left;
+    color: #0f2942;
+    background: #e8eff6;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-manual-table tfoot .store-manual-summary-row td:nth-child(3) {
+    text-align: right;
+    white-space: nowrap;
+    color: #0f2942;
+    background: #e8eff6;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-manual-table tfoot .store-manual-summary-total td:nth-child(2),
+  .store-demand-manual-table tfoot .store-manual-summary-total td:nth-child(3) {
+    color: #fff;
+    background: #0f2942;
+    border-color: #0f2942;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .store-demand-manual-table tr {
+    break-inside: avoid;
   }
 
   .store-print-ready .store-screen-only,

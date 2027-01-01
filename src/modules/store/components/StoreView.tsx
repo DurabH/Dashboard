@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, Download, Filter, Printer, Search, X } from "lucide-react";
@@ -17,12 +18,18 @@ import {
   formatDatePK,
   getDatePresetBounds,
 } from "@/shared/lib/format";
-import type { StoreData, StoreOption } from "@/modules/store/queries";
+import type {
+  StoreData,
+  StoreOption,
+  StoreRequest,
+} from "@/modules/store/queries";
 import { canWriteStore } from "@/modules/store/permissions";
 import { DemandPdfManager } from "@/modules/store/components/DemandPdfManager";
 import {
+  buildStoreWorkbook,
   buildStoreRegisterWorkbook,
   type StoreExportCell,
+  type StoreExportFormula,
 } from "@/modules/store/register-export";
 import {
   createStoreGRNAction,
@@ -730,6 +737,157 @@ function formatMoney(value: number): string {
   return `PKR ${value.toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
 }
 
+function renderPdfDemandPrint(item: StoreRequest) {
+  const generatedAt = new Intl.DateTimeFormat("en-PK", {
+    timeZone: "Asia/Karachi",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date());
+
+  return (
+    <article className="store-demand-print-document" key={item.id}>
+      <header className="store-demand-form-header">
+        <Image
+          src="/riphah-logo.png"
+          alt=""
+          width={56}
+          height={56}
+          loading="eager"
+        />
+        <div>
+          <h1>Riphah International University</h1>
+          <p>IIMCT, Rawalpindi</p>
+          <h2>Procurement Demand Request Form</h2>
+        </div>
+        <div className="store-demand-form-reference">
+          <strong>{item.referenceNo}</strong>
+          <span>Official Document</span>
+        </div>
+      </header>
+
+      <section className="store-demand-form-section">
+        <h3>1. Request Information</h3>
+        <table className="store-demand-info-table">
+          <tbody>
+            <tr>
+              <th>Request ID</th>
+              <td>{item.sourceRequestNumber || "—"}</td>
+              <th>Initiated By</th>
+              <td>{item.requestedBy || "—"}</td>
+            </tr>
+            <tr>
+              <th>Request Date</th>
+              <td>{item.requestDate ? formatDatePK(item.requestDate) : "—"}</td>
+              <th>Designation</th>
+              <td>{item.designation || "—"}</td>
+            </tr>
+            <tr>
+              <th>Delivery/Service Date</th>
+              <td>
+                {item.deliveryServiceDate
+                  ? formatDatePK(item.deliveryServiceDate)
+                  : "—"}
+              </td>
+              <th>Location/Department</th>
+              <td>{item.locationDepartment || item.departmentName || "—"}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="store-demand-form-section">
+        <h3>2. Item Details</h3>
+        <table className="store-demand-item-table">
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Item Description</th>
+              <th>Qty</th>
+              <th>Unit</th>
+              <th>Est. Cost</th>
+              <th>Budget Head</th>
+              <th>Available Budget</th>
+              <th>Budget Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {item.items.length > 0 ? (
+              item.items.map((line, index) => (
+                <tr key={line.id}>
+                  <td>{index + 1}</td>
+                  <td>
+                    {line.itemName}
+                    {line.description ? ` — ${line.description}` : ""}
+                  </td>
+                  <td>{line.quantity}</td>
+                  <td>{line.unit || "—"}</td>
+                  <td>
+                    {line.estimatedCost === null
+                      ? "—"
+                      : formatMoney(line.estimatedCost).replace("PKR ", "")}
+                  </td>
+                  <td>{line.budgetHead || "—"}</td>
+                  <td>{line.availableBudget || "—"}</td>
+                  <td>{line.budgetType || "—"}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={8}>No item details recorded.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="store-demand-form-section">
+        <h3>3. End User Remarks</h3>
+        <p className="store-demand-remarks">{item.remarks || "—"}</p>
+      </section>
+
+      <section className="store-demand-form-section">
+        <h3>4. Approval History</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Approver Name / Role</th>
+              <th>Status</th>
+              <th>Date &amp; Time</th>
+              <th>Approval Remarks</th>
+              <th>Update Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {item.approvalHistory.length > 0 ? (
+              item.approvalHistory.map((entry, index) => (
+                <tr key={`${item.id}:approval:${index}`}>
+                  <td>
+                    <strong>{entry.approverName || "—"}</strong>
+                    {entry.approverRole && <small>{entry.approverRole}</small>}
+                  </td>
+                  <td>{entry.status || "—"}</td>
+                  <td>{entry.dateTime || "—"}</td>
+                  <td>{entry.approvalRemarks || "—"}</td>
+                  <td>{entry.updateRemarks || "—"}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={5}>No approval history recorded.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <footer className="store-demand-form-footer">
+        Riphah International University — IIMCT
+        <span>Generated on {generatedAt}</span>
+      </footer>
+    </article>
+  );
+}
+
 export function StoreView({ data, today }: { data: StoreData; today: string }) {
   const {
     user,
@@ -746,6 +904,7 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
   const [columnFilters, setColumnFilters] =
     useState<StoreColumnFilters>(EMPTY_STORE_FILTERS);
   const [openFilter, setOpenFilter] = useState<StoreFilterKey | null>(null);
+  const [printMode, setPrintMode] = useState<"pdf" | "manual" | null>(null);
   const closeFilter = useCallback(() => setOpenFilter(null), []);
 
   useEffect(() => {
@@ -757,6 +916,18 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     return () =>
       window.removeEventListener("store-clear-filters", handleClearFilters);
   }, []);
+
+  useEffect(() => {
+    if (!printMode) return;
+
+    const handleAfterPrint = () => setPrintMode(null);
+    window.addEventListener("afterprint", handleAfterPrint);
+    const timeout = window.setTimeout(() => window.print(), 100);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, [printMode]);
 
   const [requestState, requestAction, requestPending] = useActionState(
     createStoreRequestAction,
@@ -774,8 +945,25 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     string | null
   >(null);
   const COD_OPTIONS = ["c", "h", "r", "s"] as const;
-  const DEPT_COLUMNS = ["FMSD","Maintenance","DELL","ISD","DBS","FEAS","RIMS","Exam Branch","VS Office"] as const;
-const MANUAL_DEPT_COLUMNS = ["FMSD","Finance","F & D","Maintenance","FC","Admission","DELL","DDL","SSD","Islamic Study","FEAS","RIMS","Exam Branch","VC Office"] as const;
+  const MANUAL_DEPT_COLUMNS = [
+    "FMSD",
+    "Finance",
+    "F & D",
+    "Maintenance",
+    "FC",
+    "Admission",
+    "DELL",
+    "DDL",
+    "ISD",
+    "DBS",
+    "SSD",
+    "Islamic Study",
+    "FEAS",
+    "RIMS",
+    "Exam Branch",
+    "VC Office",
+  ] as const;
+  const DEPT_COLUMNS = MANUAL_DEPT_COLUMNS;
 
 const [deptQuantities, setDeptQuantities] = useState<Record<string, string>>({});
 const [requestRate, setRequestRate] = useState("");
@@ -825,7 +1013,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       itemName: get("requestItemName"),
       description: get("requestDescription"),
       code: get("requestCod") || undefined,
-      quantity: String(total || 1),
+      quantity: String(total),
       unit: "pcs",
       rate: rate > 0 ? rate : undefined,
       amount: get("requestAmount") ? Number(get("requestAmount")) || undefined : (total * rate || undefined),
@@ -937,17 +1125,109 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       item.items.some((line) => line.itemName.toLowerCase().includes(requestsQ)))
   );
   const manualRequestItems = visibleManualRequests.flatMap((item) =>
-    item.items.map((line) => ({
-      itemName: line.itemName,
-      description: line.description ?? "",
-      departmentQuantities: (line.departmentQuantities as Record<string, number> | undefined) ?? {},
-      totalQuantity: line.quantity,
-      rate: line.rate ?? undefined,
-      amount: line.amount ?? undefined,
-      cod: line.code ?? undefined,
-      referenceNo: item.referenceNo,
-      createdAt: item.createdAt,
-    }))
+    item.items.map((line) => {
+      const departmentQuantities: Record<string, number> = {
+        ...line.departmentQuantities,
+      };
+      if (
+        departmentQuantities["VC Office"] === undefined &&
+        departmentQuantities["VS Office"] !== undefined
+      ) {
+        departmentQuantities["VC Office"] = departmentQuantities["VS Office"];
+      }
+      const totalQuantity = MANUAL_DEPT_COLUMNS.reduce(
+        (sum, department) => sum + (departmentQuantities[department] ?? 0),
+        0
+      );
+      const rate = line.rate ?? undefined;
+      return {
+        itemName: line.itemName,
+        description: line.description ?? "",
+        departmentQuantities,
+        totalQuantity,
+        rate,
+        amount: (rate ?? 0) * totalQuantity,
+        savedQuantity: line.quantity,
+        cod: line.code ?? undefined,
+        referenceNo: item.referenceNo,
+        createdAt: item.createdAt,
+      };
+    })
+  );
+  const filteredManualMonths = new Set(
+    visibleManualRequests
+      .map((item) => item.requestDate.slice(0, 7))
+      .filter((month) => /^\d{4}-\d{2}$/.test(month))
+  );
+  const titleMonth =
+    activeBounds && activeBounds.from.slice(0, 7) === activeBounds.to.slice(0, 7)
+      ? activeBounds.from
+      : filteredManualMonths.size === 1
+        ? `${[...filteredManualMonths][0]}-01`
+        : null;
+  const manualDemandMonth = titleMonth
+    ? new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${titleMonth.slice(0, 7)}-01T00:00:00Z`))
+    : null;
+  const manualDemandTitle = `Stationary, Housekeeping and General Items Demand${
+    manualDemandMonth ? ` for the month of ${manualDemandMonth}` : ""
+  }`;
+  const manualDemandSheetName = manualDemandMonth
+    ? `${manualDemandMonth} Demands`
+    : "Manual Demands";
+  const manualDemandTotals = manualRequestItems.reduce(
+    (totals, row) => {
+      const amount = row.amount ?? 0;
+      totals.amount += amount;
+      const code = row.cod?.trim().toLowerCase();
+      if (code === "h" || code === "c" || code === "s" || code === "r") {
+        totals.categoryAmounts[code] += amount;
+      }
+      return totals;
+    },
+    {
+      amount: 0,
+      categoryAmounts: { h: 0, c: 0, s: 0, r: 0 },
+    }
+  );
+  const manualDemandSummary = [
+    { label: "Total amount", amount: manualDemandTotals.amount },
+    {
+      label: "Household",
+      amount: manualDemandTotals.categoryAmounts.h,
+    },
+    {
+      label: "Crockery Total",
+      amount: manualDemandTotals.categoryAmounts.c,
+    },
+    {
+      label: "Stationary Total",
+      amount: manualDemandTotals.categoryAmounts.s,
+    },
+    {
+      label: "Repair & maint total",
+      amount: manualDemandTotals.categoryAmounts.r,
+    },
+  ];
+  const classifiedAmountTotal = Object.values(
+    manualDemandTotals.categoryAmounts
+  ).reduce((sum, amount) => sum + amount, 0);
+  const manualDemandDashboardSummary = [
+    { label: "C — Crockery", amount: manualDemandTotals.categoryAmounts.c },
+    { label: "H — Household", amount: manualDemandTotals.categoryAmounts.h },
+    {
+      label: "R — Repairs & maintenance",
+      amount: manualDemandTotals.categoryAmounts.r,
+    },
+    { label: "S — Stationary", amount: manualDemandTotals.categoryAmounts.s },
+    { label: "C + H + R + S total", amount: classifiedAmountTotal },
+    { label: "Overall manual total", amount: manualDemandTotals.amount },
+  ];
+  const hasUnallocatedManualDemand = manualRequestItems.some(
+    (row) => row.totalQuantity === 0 && row.savedQuantity > 0
   );
   const visiblePRs = data.prs.filter((item) =>
     matchesDateRange(item.demandReceivedDate) &&
@@ -1012,6 +1292,237 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     );
   }
 
+  function downloadWorkbook(filename: string, workbook: Uint8Array) {
+    const workbookBuffer = new ArrayBuffer(workbook.byteLength);
+    new Uint8Array(workbookBuffer).set(workbook);
+    const blob = new Blob([workbookBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportPdfDemands() {
+    const requestRows: StoreExportCell[][] = visiblePdfRequests.map((item) => [
+      item.referenceNo,
+      item.sourceRequestNumber,
+      item.sourcePdf?.fileName ?? null,
+      item.createdAt,
+      item.requestDate,
+      item.deliveryServiceDate,
+      item.requestedBy,
+      item.designation,
+      item.locationDepartment ?? item.departmentName,
+      item.approvalProgress,
+      item.status,
+      item.remarks,
+    ]);
+    const itemRows: StoreExportCell[][] = visiblePdfRequests.flatMap((item) =>
+      item.items.map((line, index) => [
+        item.referenceNo,
+        item.sourceRequestNumber,
+        index + 1,
+        line.itemName,
+        line.description,
+        line.quantity,
+        line.unit,
+        line.estimatedCost,
+        line.budgetHead,
+        line.availableBudget,
+        line.budgetType,
+      ])
+    );
+    const approvalRows: StoreExportCell[][] = visiblePdfRequests.flatMap(
+      (item) =>
+        item.approvalHistory.map((entry) => [
+          item.referenceNo,
+          item.sourceRequestNumber,
+          entry.approverName,
+          entry.approverRole,
+          entry.status,
+          entry.dateTime,
+          entry.approvalRemarks,
+          entry.updateRemarks,
+        ])
+    );
+
+    downloadWorkbook(
+      `store-pdf-demands-${today}.xlsx`,
+      buildStoreWorkbook([
+        {
+          sheetName: "Requests",
+          title: "PDF Demand Requests",
+          headers: [
+            "Dashboard Ref",
+            "Request ID",
+            "Source PDF File",
+            "Upload Date",
+            "Request Date",
+            "Delivery/Service Date",
+            "Initiated By",
+            "Designation",
+            "Location/Department",
+            "Approval Progress",
+            "Status",
+            "End User Remarks",
+          ],
+          rows: requestRows,
+          dateColumns: [3, 4, 5],
+          wrapText: true,
+        },
+        {
+          sheetName: "Items",
+          title: "PDF Demand Item Details",
+          headers: [
+            "Dashboard Ref",
+            "Request ID",
+            "S/No",
+            "Item",
+            "Description",
+            "Qty",
+            "Unit",
+            "Est. Cost",
+            "Budget Head",
+            "Available Budget",
+            "Budget Type",
+          ],
+          rows: itemRows,
+          amountColumns: [7],
+          wrapText: true,
+        },
+        {
+          sheetName: "Approval History",
+          title: "PDF Demand Approval History",
+          headers: [
+            "Dashboard Ref",
+            "Request ID",
+            "Approver Name",
+            "Approver Role",
+            "Status",
+            "Date & Time",
+            "Approval Remarks",
+            "Update Remarks",
+          ],
+          rows: approvalRows,
+          wrapText: true,
+        },
+      ])
+    );
+  }
+
+  function exportManualDemands() {
+    const headers = [
+      "S/No",
+      "Item",
+      "Description",
+      ...MANUAL_DEPT_COLUMNS,
+      "Total",
+      "Rate",
+      "Amount",
+      "Cod",
+    ];
+    const rows: StoreExportCell[][] = manualRequestItems.map((row, index) => {
+      const rowNumber = index + 3;
+      const totalFormula = MANUAL_DEPT_COLUMNS.map((_, departmentIndex) =>
+        `${String.fromCharCode(68 + departmentIndex)}${rowNumber}`
+      ).join("+");
+      const rateCell: StoreExportCell =
+        row.itemName === "Register" &&
+        row.description === "3 N - Stock Register" &&
+        row.rate === 345
+          ? { formula: "115*3", result: 345 }
+          : row.itemName === "Register" &&
+              row.description === "Letter Dispatched" &&
+              row.rate === 460
+            ? { formula: "115*4", result: 460 }
+            : row.rate ?? null;
+      return [
+        index === 0
+          ? 1
+          : {
+              formula: `1+A${rowNumber - 1}`,
+              result: index + 1,
+            },
+        row.itemName,
+        row.description,
+        ...MANUAL_DEPT_COLUMNS.map(
+          (department) => row.departmentQuantities[department] ?? null
+        ),
+        { formula: totalFormula, result: row.totalQuantity },
+        rateCell,
+        { formula: `U${rowNumber}*T${rowNumber}`, result: row.amount ?? 0 },
+        row.cod ?? null,
+      ];
+    });
+    const summaryRow = (
+      label: string,
+      amount: StoreExportCell
+    ): StoreExportCell[] => {
+      const cells: StoreExportCell[] = Array(headers.length).fill(null);
+      cells[19] = label;
+      cells[21] = amount;
+      return cells;
+    };
+    const signatureRow = (
+      label: string,
+      value: string
+    ): StoreExportCell[] => {
+      const cells: StoreExportCell[] = Array(headers.length).fill(null);
+      cells[0] = label;
+      cells[1] = value;
+      return cells;
+    };
+    const lastDataRow = rows.length + 2;
+    const categoryCodes = ["h", "c", "s", "r"] as const;
+    const footerRows = [
+      ...manualDemandSummary.map(({ label, amount }, index) => {
+        if (rows.length === 0) return summaryRow(label, amount);
+        let formula: StoreExportFormula;
+        if (index === 0) {
+          formula = {
+            formula: `SUBTOTAL(109,V3:V${lastDataRow})`,
+            result: amount,
+          };
+        } else {
+          const categoryCode = categoryCodes[index - 1];
+          if (!categoryCode) {
+            throw new Error(`Missing category code for summary row "${label}".`);
+          }
+          formula = {
+            formula: `SUMIF($W$3:$W$${lastDataRow},"${categoryCode}",$V$3:$V$${lastDataRow})`,
+            result: amount,
+          };
+        }
+        return summaryRow(label, formula);
+      }),
+      signatureRow("Initiated By:", "Deputy Manager FMSD"),
+      signatureRow("", "Senior Manager FMSD"),
+    ];
+
+    downloadWorkbook(
+      `store-manual-demands-${today}.xlsx`,
+      buildStoreRegisterWorkbook({
+        sheetName: manualDemandSheetName,
+        title: manualDemandTitle,
+        headers,
+        rows,
+        dateColumns: [],
+        amountColumns: [20, 21],
+        footerRows,
+        footerSummaryRows: manualDemandSummary.length,
+        columnWidthOverrides: { 19: 12, 20: 12, 21: 18 },
+        fitToPage: true,
+        wrapText: true,
+      })
+    );
+  }
+
   function exportSavedRegister() {
     const isPR = tab === "pr";
     const headers = isPR
@@ -1071,19 +1582,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       dateColumns: isPR ? [1, 8] : [1, 8],
       amountColumns: [6],
     });
-    const workbookBuffer = new ArrayBuffer(workbook.byteLength);
-    new Uint8Array(workbookBuffer).set(workbook);
-    const blob = new Blob([workbookBuffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `store-${isPR ? "pr" : "grn"}-${today}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadWorkbook(`store-${isPR ? "pr" : "grn"}-${today}.xlsx`, workbook);
   }
 
   function clearSavedFilters() {
@@ -1096,6 +1595,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
 
   function openStoreTab(nextTab: "requests" | "pr" | "grn") {
     if (nextTab === tab) return;
+    setPrintMode(null);
     clearSavedFilters();
     setExpandedPdfRequestId(null);
     setTab(nextTab);
@@ -1172,7 +1672,14 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
   }
 
   return (
-    <main className={cn("space-y-5", tab !== "requests" && "store-print-ready")}>
+    <main
+      className={cn(
+        "space-y-5",
+        (tab !== "requests" || printMode !== null) && "store-print-ready",
+        printMode === "pdf" && "store-demand-pdf-ready",
+        printMode === "manual" && "store-demand-manual-ready"
+      )}
+    >
       {tab !== "requests" && (
         <>
           <div className="store-print-header">
@@ -1185,6 +1692,89 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
             Admin_Dashboard/Store Shakeel Ahmed
           </div>
         </>
+      )}
+      {tab === "requests" && printMode === "pdf" && (
+        <section className="store-register-print-target store-demand-print-target store-demand-pdf-print">
+          {visiblePdfRequests.length > 0 ? (
+            visiblePdfRequests.map(renderPdfDemandPrint)
+          ) : (
+            <p>No PDF demands match the active filters.</p>
+          )}
+        </section>
+      )}
+      {tab === "requests" && printMode === "manual" && (
+        <section className="store-register-print-target store-demand-print-target store-demand-manual-print">
+          <header className="store-manual-print-heading">
+            <h1>{manualDemandTitle}</h1>
+          </header>
+          <table className="store-demand-manual-table">
+            <thead>
+              <tr>
+                {[
+                  "S/No",
+                  "Item",
+                  "Description",
+                  ...MANUAL_DEPT_COLUMNS,
+                  "Total",
+                  "Rate",
+                  "Amount",
+                  "Cod",
+                ].map((header) => (
+                  <th key={header}>{header}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {manualRequestItems.length > 0 ? (
+                manualRequestItems.map((row, index) => (
+                  <tr key={`${row.referenceNo}:${index}`}>
+                    <td>{index + 1}</td>
+                    <td>{row.itemName}</td>
+                    <td>{row.description}</td>
+                    {MANUAL_DEPT_COLUMNS.map((department) => (
+                      <td key={department}>
+                        {row.departmentQuantities[department] ?? ""}
+                      </td>
+                    ))}
+                    <td>{row.totalQuantity}</td>
+                    <td>{row.rate ?? ""}</td>
+                    <td>{row.amount ?? ""}</td>
+                    <td>{row.cod ?? ""}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={23}>No manual demands match the active filters.</td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              {manualDemandSummary.map(({ label, amount }, index) => (
+                <tr
+                  key={label}
+                  className={
+                    index === 0
+                      ? "store-manual-summary-row store-manual-summary-total"
+                      : "store-manual-summary-row store-manual-summary-category"
+                  }
+                >
+                  <td colSpan={19} />
+                  <td colSpan={2}>{label}</td>
+                  <td>{amount.toFixed(2)}</td>
+                  <td />
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={3}>Initiated By: Deputy Manager FMSD</td>
+                <td colSpan={20} />
+              </tr>
+              <tr>
+                <td colSpan={3} />
+                <td colSpan={20}>Senior Manager FMSD</td>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
       )}
       {data.error && (
         <div className="store-screen-only rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -1322,12 +1912,17 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
                   />
                 </Field>
               </div>
+              {deptTotal <= 0 && (
+                <p className="text-xs text-amber-700 md:col-span-3" role="status">
+                  Enter a quantity for at least one department before recording this demand.
+                </p>
+              )}
               <Field label="Remarks (optional)">
                 <input name="remarks" placeholder="Optional note" className={inputClass} />
               </Field>
               <button
-                disabled={requestPending}
-                className="rounded-lg bg-[#0F2942] px-4 py-2 text-sm text-white md:col-span-3 md:justify-self-start"
+                disabled={requestPending || deptTotal <= 0}
+                className="rounded-lg bg-[#0F2942] px-4 py-2 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50 md:col-span-3 md:justify-self-start"
               >
                 {requestPending ? "Saving..." : "Record request"}
               </button>
@@ -1346,10 +1941,17 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => setPrintMode("pdf")}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <Printer className="h-3.5 w-3.5" /> Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportPdfDemands}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download Excel
                   </button>
                 </div>
               </div>
@@ -1662,7 +2264,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Stationary, Housekeeping and General Items Demand for the month of January 2026
+                    {manualDemandTitle}
                   </h3>
                   <p className="text-xs text-slate-500">
                     Manual entry demands — quantities by department.
@@ -1671,12 +2273,42 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => setPrintMode("manual")}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <Printer className="h-3.5 w-3.5" /> Print
                   </button>
+                  <button
+                    type="button"
+                    onClick={exportManualDemands}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download Excel
+                  </button>
                 </div>
+              </div>
+              {hasUnallocatedManualDemand && (
+                <p
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                  role="status"
+                >
+                  Some saved entries have a quantity but no department allocations.
+                  Their formula-based totals are shown as zero; add the missing
+                  department quantities to correct them.
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                {manualDemandDashboardSummary.map(({ label, amount }) => (
+                  <div
+                    key={label}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"
+                  >
+                    <p className="text-xs font-medium text-slate-500">{label}</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                      {formatMoney(amount)}
+                    </p>
+                  </div>
+                ))}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -1686,20 +2318,11 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
                       <th className="px-2 py-2 text-center">S/No</th>
                       <th className="px-2 py-2 text-center">Item</th>
                       <th className="px-2 py-2 text-center">Description</th>
-                      <th className="px-2 py-2 text-center">FMSD</th>
-                      <th className="px-2 py-2 text-center">Finance</th>
-                      <th className="px-2 py-2 text-center">F &amp; D</th>
-                      <th className="px-2 py-2 text-center">Maintenance</th>
-                      <th className="px-2 py-2 text-center">FC</th>
-                      <th className="px-2 py-2 text-center">Admission</th>
-                      <th className="px-2 py-2 text-center">DELL</th>
-                      <th className="px-2 py-2 text-center">DDL</th>
-                      <th className="px-2 py-2 text-center">SSD</th>
-                      <th className="px-2 py-2 text-center">Islamic Study</th>
-                      <th className="px-2 py-2 text-center">FEAS</th>
-                      <th className="px-2 py-2 text-center">RIMS</th>
-                      <th className="px-2 py-2 text-center">Exam Branch</th>
-                      <th className="px-2 py-2 text-center">VC Office</th>
+                      {MANUAL_DEPT_COLUMNS.map((department) => (
+                        <th key={department} className="px-2 py-2 text-center">
+                          {department}
+                        </th>
+                      ))}
                       <th className="px-2 py-2 text-center text-right">Total</th>
                       <th className="px-2 py-2 text-center text-right">Rate</th>
                       <th className="px-2 py-2 text-center text-right">Amount</th>
@@ -1740,7 +2363,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
                     ))}
                     {manualRequestItems.length === 0 && (
                       <tr>
-                        <td colSpan={22} className="px-4 py-8 text-center text-sm text-slate-500">
+                        <td colSpan={24} className="px-4 py-8 text-center text-sm text-slate-500">
                           {manualRequests.length === 0
                             ? "No manual entry demands have been saved yet."
                             : "No manual entry demands match the selected date range, search, and column filters."}

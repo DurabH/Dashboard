@@ -97,6 +97,23 @@ export async function createStoreRequestAction(
     items: parseItems(formData.get("items")),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid Store request." };
+  if (
+    parsed.data.items.some((item) => {
+      const departmentTotal = Object.values(
+        item.departmentQuantities ?? {}
+      ).reduce((sum, quantity) => sum + quantity, 0);
+      return (
+        departmentTotal <= 0 ||
+        Math.abs(departmentTotal - Number(item.quantity)) > 0.000001
+      );
+    })
+  ) {
+    return {
+      ok: false,
+      message:
+        "Enter a quantity for at least one department and ensure the total matches.",
+    };
+  }
 
   const supabase = await createSupabaseServerClient();
   const { data: request, error } = await supabase.from("store_requests").insert({
