@@ -75,6 +75,7 @@ export interface StorePR {
   id: string;
   referenceNo: string;
   demandReceivedDate: string;
+  createdAt: string;
   departmentName: string | null;
   costCenterCode: string | null;
   glAccount: string | null;
@@ -90,6 +91,7 @@ export interface StoreGRN {
   id: string;
   referenceNo: string;
   invoiceReceivedDate: string;
+  createdAt: string;
   departmentName: string | null;
   grnType: string;
   itemsDescription: string | null;
@@ -161,13 +163,13 @@ export async function getStoreData(): Promise<StoreData> {
       .select("id, source_file_name, confirmed_request_id")
       .eq("status", "confirmed"),
     supabase.from("store_purchase_requisitions")
-      .select("id, reference_no, demand_received_date, department_id, cost_center_id, pr_cost_center_code, gl_account, items_description, amount, pr_number, sent_back_to_procurement_date, remarks, status")
+      .select("id, reference_no, demand_received_date, created_at, department_id, cost_center_id, pr_cost_center_code, gl_account, items_description, amount, pr_number, sent_back_to_procurement_date, remarks, status")
       .order("demand_received_date", { ascending: true })
       .order("created_at", { ascending: true }),
     supabase.from("store_purchase_requisition_items")
       .select("requisition_id, item_name, quantity, unit, amount"),
     supabase.from("store_grns")
-      .select("id, reference_no, invoice_received_date, department_id, grn_type, items_description, grn_number, amount, po_number, purchase_requisition_id, sent_back_to_procurement_date, remarks, status")
+      .select("id, reference_no, invoice_received_date, created_at, department_id, grn_type, items_description, grn_number, amount, po_number, purchase_requisition_id, sent_back_to_procurement_date, remarks, status")
       .order("invoice_received_date", { ascending: true })
       .order("created_at", { ascending: true }),
     supabase.from("store_grn_items")
@@ -354,6 +356,7 @@ export async function getStoreData(): Promise<StoreData> {
       id: row.id,
       referenceNo: row.reference_no,
       demandReceivedDate: row.demand_received_date,
+      createdAt: row.created_at,
       departmentName: row.department_id ? departments.get(row.department_id) ?? null : null,
       costCenterCode:
         row.pr_cost_center_code ??
@@ -375,6 +378,7 @@ export async function getStoreData(): Promise<StoreData> {
       id: row.id,
       referenceNo: row.reference_no,
       invoiceReceivedDate: row.invoice_received_date,
+      createdAt: row.created_at,
       departmentName: row.department_id ? departments.get(row.department_id) ?? null : null,
       grnType: row.grn_type,
       itemsDescription:

@@ -10,6 +10,8 @@ import {
 import type { ModuleKey, UserRole } from "@/shared/types/roles";
 import type { CustomDateRange, DatePreset } from "@/shared/lib/format";
 
+export type StoreDatePreset = DatePreset | "all";
+
 export interface DashboardUser {
   id: string;
   email: string;
@@ -28,6 +30,12 @@ interface DashboardContextValue {
   setCustomRange: (range: CustomDateRange) => void;
   searchQuery: string;
   setSearchQuery: (value: string) => void;
+  storeDatePreset: StoreDatePreset;
+  setStoreDatePreset: (preset: StoreDatePreset) => void;
+  storeCustomRange: CustomDateRange;
+  setStoreCustomRange: (range: CustomDateRange) => void;
+  storeSearchQuery: string;
+  setStoreSearchQuery: (value: string) => void;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -45,6 +53,13 @@ export function DashboardProvider({
     to: "",
   });
   const [searchQuery, setSearchQuery] = useState("");
+  const [storeDatePreset, setStoreDatePreset] =
+    useState<StoreDatePreset>("all");
+  const [storeCustomRange, setStoreCustomRange] = useState<CustomDateRange>({
+    from: "",
+    to: "",
+  });
+  const [storeSearchQuery, setStoreSearchQuery] = useState("");
 
   function updateDatePreset(preset: DatePreset) {
     setDatePreset(preset);
@@ -78,6 +93,12 @@ export function DashboardProvider({
         setCustomRange,
         searchQuery,
         setSearchQuery,
+        storeDatePreset,
+        setStoreDatePreset,
+        storeCustomRange,
+        setStoreCustomRange,
+        storeSearchQuery,
+        setStoreSearchQuery,
       }}
     >
       {children}

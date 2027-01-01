@@ -8,10 +8,15 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, Download, Filter, Printer, Search, X } from "lucide-react";
 import { useDashboard } from "@/shared/components/DashboardContext";
-import { cn, formatDatePK, getDatePresetBounds } from "@/shared/lib/format";
+import {
+  cn,
+  formatDatePK,
+  getDatePresetBounds,
+} from "@/shared/lib/format";
 import type { StoreData, StoreOption } from "@/modules/store/queries";
 import { canWriteStore } from "@/modules/store/permissions";
 import { DemandPdfManager } from "@/modules/store/components/DemandPdfManager";
@@ -20,14 +25,9 @@ import {
   type StoreExportCell,
 } from "@/modules/store/register-export";
 import {
-  STORE_PHYSICAL_ISSUE_STATUS_LABELS,
-  type StorePhysicalIssueStatus,
-} from "@/modules/store/schema";
-import {
   createStoreGRNAction,
   createStorePRAction,
   createStoreRequestAction,
-  updateStorePhysicalIssueStatusAction,
   type StoreActionState,
 } from "@/modules/store/actions";
 
@@ -59,11 +59,6 @@ async function submitStoreGRNForm(
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none";
 const GRN_TYPE_OPTIONS = ["Routine", "Services", "Asset", "Advanc Adj"] as const;
-const ISSUE_STATUSES: StorePhysicalIssueStatus[] = [
-  "not_issued",
-  "partially_issued",
-  "issued",
-];
 
 const PR_FILTER_KEYS = [
   "prDepartment",
@@ -103,16 +98,55 @@ const EMPTY_STORE_FILTERS: StoreColumnFilters = {
 };
 
 function getFilterOptions(values: Array<string | null | undefined>): string[] {
-  return [...new Set(values.map((value) => value?.trim() ?? ""))].sort((a, b) =>
+  const normalizedValues = new Map<string, string>();
+  for (const value of values) {
+    const trimmed = value?.trim() ?? "";
+    const normalized = normalizeFilterValue(trimmed);
+    if (!normalizedValues.has(normalized)) {
+      normalizedValues.set(normalized, trimmed);
+    }
+  }
+  return [...normalizedValues.values()].sort((a, b) =>
     a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
   );
 }
 
+function normalizeFilterValue(value: string | null | undefined): string {
+  return (value ?? "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase();
+}
+
 function valueMatchesFilter(
   selectedValues: string[] | null,
-  value: string | null | undefined
+  value: string | null | undefined,
+  normalize: (value: string | null | undefined) => string = normalizeFilterValue
 ): boolean {
-  return selectedValues === null || selectedValues.includes(value?.trim() ?? "");
+  return (
+    selectedValues === null ||
+    selectedValues.some(
+      (selectedValue) => normalize(selectedValue) === normalize(value)
+    )
+  );
+}
+
+function normalizeDateFilterValue(value: string | null | undefined): string {
+  return value?.split("T")[0] ?? "";
+}
+
+function matchesSearch(
+  query: string,
+  values: Array<string | number | null | undefined>
+): boolean {
+  const normalizedQuery = normalizeFilterValue(query);
+  return (
+    !normalizedQuery ||
+    values.some((value) =>
+      normalizeFilterValue(String(value ?? "")).includes(normalizedQuery)
+    )
+  );
 }
 
 function ColumnValueFilter({
@@ -699,25 +733,33 @@ function formatMoney(value: number): string {
 export function StoreView({ data, today }: { data: StoreData; today: string }) {
   const {
     user,
-    datePreset,
-    setDatePreset,
-    customRange,
-    setCustomRange,
-    searchQuery,
-    setSearchQuery,
+    storeDatePreset: datePreset,
+    setStoreDatePreset: setDatePreset,
+    storeCustomRange: customRange,
+    setStoreCustomRange: setCustomRange,
+    storeSearchQuery: searchQuery,
+    setStoreSearchQuery: setSearchQuery,
   } = useDashboard();
+  const router = useRouter();
   const canWrite = canWriteStore(user);
   const [tab, setTab] = useState<"requests" | "pr" | "grn">("requests");
   const [columnFilters, setColumnFilters] =
     useState<StoreColumnFilters>(EMPTY_STORE_FILTERS);
   const [openFilter, setOpenFilter] = useState<StoreFilterKey | null>(null);
   const closeFilter = useCallback(() => setOpenFilter(null), []);
+
+  useEffect(() => {
+    const handleClearFilters = () => {
+      setColumnFilters(EMPTY_STORE_FILTERS);
+      setOpenFilter(null);
+    };
+    window.addEventListener("store-clear-filters", handleClearFilters);
+    return () =>
+      window.removeEventListener("store-clear-filters", handleClearFilters);
+  }, []);
+
   const [requestState, requestAction, requestPending] = useActionState(
     createStoreRequestAction,
-    INITIAL_STATE
-  );
-  const [issueState, issueAction, issuePending] = useActionState(
-    updateStorePhysicalIssueStatusAction,
     INITIAL_STATE
   );
   const [prState, prAction, prPending] = useActionState(
@@ -728,10 +770,6 @@ export function StoreView({ data, today }: { data: StoreData; today: string }) {
     submitStoreGRNForm,
     INITIAL_FORM_STATE
   );
-  const dateFilterTouched =
-    datePreset !== "today" ||
-    Boolean(customRange.from) ||
-    Boolean(customRange.to);
   const [expandedPdfRequestId, setExpandedPdfRequestId] = useState<
     string | null
   >(null);
@@ -796,11 +834,34 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
   }
 
 
-  const bounds = getDatePresetBounds(datePreset, new Date(), customRange);
-  const q = searchQuery.trim().toLowerCase();
-  const inSavedDateRange = (value: string) =>
-    !dateFilterTouched ||
-    (value.split("T")[0] >= bounds.from && value.split("T")[0] <= bounds.to);
+  let activeBounds: { from: string; to: string } | null = null;
+  if (datePreset !== "all") {
+    if (datePreset === "custom") {
+      if (
+        customRange.from &&
+        customRange.to &&
+        customRange.from <= customRange.to
+      ) {
+        activeBounds = customRange;
+      }
+    } else {
+      activeBounds = getDatePresetBounds(datePreset, new Date(), customRange);
+    }
+  }
+  const requestsQ = searchQuery.trim().toLowerCase();
+  const prQ = searchQuery.trim();
+  const grnQ = searchQuery.trim().toLowerCase();
+
+  const inSavedDateRange = (
+    value: string | null | undefined,
+    bounds: { from: string; to: string }
+  ) =>
+    value !== null &&
+    value !== undefined &&
+    value.split("T")[0] >= bounds.from &&
+    value.split("T")[0] <= bounds.to;
+  const matchesDateRange = (value: string | null | undefined) =>
+    activeBounds === null || inSavedDateRange(value, activeBounds);
   const activeDepartmentNames = data.departments.map((item) => item.name);
   const filterOptions: Record<StoreFilterKey, string[]> = {
     prDepartment: getFilterOptions([
@@ -852,38 +913,28 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     ]),
   };
 
-  const visibleRequests = data.requests.filter((item) =>
-    inSavedDateRange(item.requestDate) &&
-    (!q ||
-      item.referenceNo.toLowerCase().includes(q) ||
-      item.requestedBy.toLowerCase().includes(q) ||
-      item.sourceRequestNumber?.toLowerCase().includes(q) ||
-      item.departmentName?.toLowerCase().includes(q) ||
-      item.locationDepartment?.toLowerCase().includes(q) ||
-      item.items.some((line) => line.itemName.toLowerCase().includes(q)))
-  );
   const pdfRequests = data.requests.filter((item) => Boolean(item.sourcePdf));
   const manualRequests = data.requests.filter((item) => !item.sourcePdf);
 
   const visiblePdfRequests = pdfRequests.filter((item) =>
-    inSavedDateRange(item.createdAt) &&
-    (!q ||
-      item.referenceNo.toLowerCase().includes(q) ||
-      item.requestedBy.toLowerCase().includes(q) ||
-      item.sourceRequestNumber?.toLowerCase().includes(q) ||
-      item.departmentName?.toLowerCase().includes(q) ||
-      item.locationDepartment?.toLowerCase().includes(q) ||
-      item.items.some((line) => line.itemName.toLowerCase().includes(q)))
+    matchesDateRange(item.createdAt) &&
+    (!requestsQ ||
+      item.referenceNo.toLowerCase().includes(requestsQ) ||
+      item.requestedBy.toLowerCase().includes(requestsQ) ||
+      item.sourceRequestNumber?.toLowerCase().includes(requestsQ) ||
+      item.departmentName?.toLowerCase().includes(requestsQ) ||
+      item.locationDepartment?.toLowerCase().includes(requestsQ) ||
+      item.items.some((line) => line.itemName.toLowerCase().includes(requestsQ)))
   );
   const visibleManualRequests = manualRequests.filter((item) =>
-    inSavedDateRange(item.requestDate) &&
-    (!q ||
-      item.referenceNo.toLowerCase().includes(q) ||
-      item.requestedBy.toLowerCase().includes(q) ||
-      item.sourceRequestNumber?.toLowerCase().includes(q) ||
-      item.departmentName?.toLowerCase().includes(q) ||
-      item.locationDepartment?.toLowerCase().includes(q) ||
-      item.items.some((line) => line.itemName.toLowerCase().includes(q)))
+    matchesDateRange(item.requestDate) &&
+    (!requestsQ ||
+      item.referenceNo.toLowerCase().includes(requestsQ) ||
+      item.requestedBy.toLowerCase().includes(requestsQ) ||
+      item.sourceRequestNumber?.toLowerCase().includes(requestsQ) ||
+      item.departmentName?.toLowerCase().includes(requestsQ) ||
+      item.locationDepartment?.toLowerCase().includes(requestsQ) ||
+      item.items.some((line) => line.itemName.toLowerCase().includes(requestsQ)))
   );
   const manualRequestItems = visibleManualRequests.flatMap((item) =>
     item.items.map((line) => ({
@@ -899,36 +950,45 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     }))
   );
   const visiblePRs = data.prs.filter((item) =>
-    inSavedDateRange(item.demandReceivedDate) &&
+    matchesDateRange(item.demandReceivedDate) &&
     valueMatchesFilter(columnFilters.prDepartment, item.departmentName) &&
-    valueMatchesFilter(columnFilters.prDemandDate, item.demandReceivedDate) &&
+    valueMatchesFilter(
+      columnFilters.prDemandDate,
+      item.demandReceivedDate,
+      normalizeDateFilterValue
+    ) &&
     valueMatchesFilter(columnFilters.prCostCenter, item.costCenterCode) &&
     valueMatchesFilter(columnFilters.prGL, item.glAccount) &&
     valueMatchesFilter(columnFilters.prItems, item.itemsDescription) &&
     valueMatchesFilter(columnFilters.prNumber, item.prNumber) &&
-    (!q ||
-      item.referenceNo.toLowerCase().includes(q) ||
-      item.prNumber?.toLowerCase().includes(q) ||
-      item.departmentName?.toLowerCase().includes(q) ||
-      item.costCenterCode?.toLowerCase().includes(q) ||
-      item.glAccount?.toLowerCase().includes(q) ||
-      item.itemsDescription?.toLowerCase().includes(q))
+    matchesSearch(prQ, [
+      item.referenceNo,
+      item.demandReceivedDate,
+      item.departmentName,
+      item.costCenterCode,
+      item.glAccount,
+      item.itemsDescription,
+      item.amount,
+      item.prNumber,
+      item.sentBackDate,
+      item.remarks,
+    ])
   );
   const visibleGRNs = data.grns.filter((item) =>
-    inSavedDateRange(item.invoiceReceivedDate) &&
+    matchesDateRange(item.invoiceReceivedDate) &&
     valueMatchesFilter(columnFilters.grnDepartment, item.departmentName) &&
     valueMatchesFilter(columnFilters.grnType, item.grnType) &&
     valueMatchesFilter(columnFilters.grnItems, item.itemsDescription) &&
     valueMatchesFilter(columnFilters.grnNumber, item.grnNumber) &&
     valueMatchesFilter(columnFilters.grnPONumber, item.poNumber) &&
     valueMatchesFilter(columnFilters.grnRelatedPR, item.linkedPRNumber) &&
-    (!q ||
-      item.referenceNo.toLowerCase().includes(q) ||
-      item.grnNumber?.toLowerCase().includes(q) ||
-      item.poNumber?.toLowerCase().includes(q) ||
-      item.linkedPRNumber?.toLowerCase().includes(q) ||
-      item.departmentName?.toLowerCase().includes(q) ||
-      item.itemsDescription?.toLowerCase().includes(q))
+    (!grnQ ||
+      item.referenceNo.toLowerCase().includes(grnQ) ||
+      item.grnNumber?.toLowerCase().includes(grnQ) ||
+      item.poNumber?.toLowerCase().includes(grnQ) ||
+      item.linkedPRNumber?.toLowerCase().includes(grnQ) ||
+      item.departmentName?.toLowerCase().includes(grnQ) ||
+      item.itemsDescription?.toLowerCase().includes(grnQ))
   );
 
   function setFilterValues(key: StoreFilterKey, values: string[] | null) {
@@ -1030,8 +1090,16 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     setColumnFilters(EMPTY_STORE_FILTERS);
     setOpenFilter(null);
     setSearchQuery("");
-    setDatePreset("today");
+    setDatePreset("all");
     setCustomRange({ from: "", to: "" });
+  }
+
+  function openStoreTab(nextTab: "requests" | "pr" | "grn") {
+    if (nextTab === tab) return;
+    clearSavedFilters();
+    setExpandedPdfRequestId(null);
+    setTab(nextTab);
+    router.refresh();
   }
 
   const requestCount = data.requests.filter((item) => item.status !== "cancelled").length;
@@ -1045,8 +1113,24 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
   ).length;
   const visibleRegisterRows =
     tab === "pr" ? visiblePRs : tab === "grn" ? visibleGRNs : [];
-  const hasActiveSavedFilters =
-    activeColumnFilterCount > 0 || Boolean(q) || dateFilterTouched;
+  const visibleCount =
+    tab === "requests"
+      ? visiblePdfRequests.length + visibleManualRequests.length
+      : tab === "pr"
+        ? visiblePRs.length
+        : visibleGRNs.length;
+  const totalCount =
+    tab === "requests"
+      ? pdfRequests.length + manualRequests.length
+      : tab === "pr"
+        ? data.prs.length
+        : data.grns.length;
+  const dateFilterBasis =
+    tab === "requests"
+      ? "PDF upload date / manual request date"
+      : tab === "pr"
+        ? "PR demand received date"
+        : "GRN invoice received date";
 
   function renderSavedRecordsToolbar(totalCount: number) {
     if (totalCount === 0) return null;
@@ -1065,14 +1149,6 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={clearSavedFilters}
-            disabled={!hasActiveSavedFilters}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Clear filters
-          </button>
           <button
             type="button"
             onClick={() => window.print()}
@@ -1134,10 +1210,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
           <button
             key={item}
             type="button"
-            onClick={() => {
-              setTab(item);
-              closeFilter();
-            }}
+            onClick={() => openStoreTab(item)}
             className={cn(
               "rounded-lg px-3 py-2 text-sm",
               tab === item
@@ -1153,6 +1226,15 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
           </button>
         ))}
       </div>
+
+      <p className="store-screen-only text-[11px] text-slate-500">
+          Showing {visibleCount} of {totalCount} saved records
+          {datePreset === "custom" && !activeBounds
+            ? " · Select a valid start and end date to apply the custom range."
+            : activeBounds
+              ? ` · ${dateFilterBasis}: ${activeBounds.from} to ${activeBounds.to}`
+              : " · All dates"}
+      </p>
 
       {tab === "requests" && (
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -1252,7 +1334,6 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
             </form>
           )}
           <StoreFeedbackToast state={requestState} />
-          <StoreFeedbackToast state={issueState} />
           {visiblePdfRequests.length > 0 || pdfRequests.length > 0 ? (
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex items-start justify-between gap-2">

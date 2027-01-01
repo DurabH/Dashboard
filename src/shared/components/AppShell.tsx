@@ -32,7 +32,10 @@ import {
   getDatePresetBounds,
   type DatePreset,
 } from "@/shared/lib/format";
-import { useDashboard } from "@/shared/components/DashboardContext";
+import {
+  useDashboard,
+  type StoreDatePreset,
+} from "@/shared/components/DashboardContext";
 import { signOutAction } from "@/modules/management/staff/actions";
 
 const MODULE_ICONS: Record<ModuleKey, typeof Package> = {
@@ -64,6 +67,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCustomRange,
     searchQuery,
     setSearchQuery,
+    storeDatePreset,
+    setStoreDatePreset,
+    storeCustomRange,
+    setStoreCustomRange,
+    storeSearchQuery,
+    setStoreSearchQuery,
   } = useDashboard();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -82,6 +91,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     customRange
   );
   const activeFilterLabel = DATE_PRESET_LABELS[datePreset];
+
+  function clearStoreFilters() {
+    setStoreDatePreset("all");
+    setStoreCustomRange({ from: "", to: "" });
+    setStoreSearchQuery("");
+    window.dispatchEvent(new Event("store-clear-filters"));
+  }
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0F2942] text-slate-100">
@@ -258,80 +274,153 @@ export function AppShell({ children }: { children: ReactNode }) {
               <h1 className="text-lg font-semibold text-slate-900">
                 {getPageTitle(pathname, user.role)}
               </h1>
-              <p className="text-xs text-slate-500">
-                Active filter: {activeFilterLabel} · {activeBounds.from} to{" "}
-                {activeBounds.to} (PKT)
-              </p>
+              {pathname !== "/store" && (
+                <p className="text-xs text-slate-500">
+                  Active filter: {activeFilterLabel} · {activeBounds.from} to{" "}
+                  {activeBounds.to} (PKT)
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search reference or item..."
-                className="w-48 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:w-56"
-              />
-            </div>
-
-            <select
-              key={datePreset}
-              aria-label="Date preset filter"
-              value={datePreset}
-              onChange={(event) => {
-                const nextPreset = event.target.value as DatePreset;
-                setDatePreset(nextPreset);
-                window.dispatchEvent(
-                  new CustomEvent<DatePreset>("dashboard-date-change", {
-                    detail: nextPreset,
-                  })
-                );
-              }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none"
-            >
-              {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((key) => (
-                <option key={key} value={key}>
-                  {DATE_PRESET_LABELS[key]}
-                </option>
-              ))}
-            </select>
-
-            {datePreset === "custom" && (
-              <div className="flex items-center gap-2">
+          {pathname === "/store" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  aria-label="Custom filter start date"
-                  type="date"
-                  value={customRange.from}
-                  max={customRange.to || undefined}
-                  onChange={(event) =>
-                    setCustomRange({
-                      ...customRange,
-                      from: event.target.value,
-                    })
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
-                />
-                <span className="text-xs text-slate-400">to</span>
-                <input
-                  aria-label="Custom filter end date"
-                  type="date"
-                  value={customRange.to}
-                  min={customRange.from || undefined}
-                  onChange={(event) =>
-                    setCustomRange({
-                      ...customRange,
-                      to: event.target.value,
-                    })
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                  type="search"
+                  aria-label="Search Store records"
+                  value={storeSearchQuery}
+                  onChange={(event) => setStoreSearchQuery(event.target.value)}
+                  placeholder="Search Store records..."
+                  className="w-44 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:w-52"
                 />
               </div>
-            )}
 
-          </div>
+              <select
+                aria-label="Store date range filter"
+                value={storeDatePreset}
+                onChange={(event) => {
+                  setStoreDatePreset(event.target.value as StoreDatePreset);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none"
+              >
+                <option value="all">All dates</option>
+                {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((key) => (
+                  <option key={key} value={key}>
+                    {DATE_PRESET_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+
+              {storeDatePreset === "custom" && (
+                <div className="flex items-center gap-2">
+                  <input
+                    aria-label="Store custom range start date"
+                    type="date"
+                    value={storeCustomRange.from}
+                    max={storeCustomRange.to || undefined}
+                    onChange={(event) =>
+                      setStoreCustomRange({
+                        ...storeCustomRange,
+                        from: event.target.value,
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                  />
+                  <span className="text-xs text-slate-400">to</span>
+                  <input
+                    aria-label="Store custom range end date"
+                    type="date"
+                    value={storeCustomRange.to}
+                    min={storeCustomRange.from || undefined}
+                    onChange={(event) =>
+                      setStoreCustomRange({
+                        ...storeCustomRange,
+                        to: event.target.value,
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                  />
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={clearStoreFilters}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search reference or item..."
+                  className="w-48 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:w-56"
+                />
+              </div>
+
+              <select
+                key={datePreset}
+                aria-label="Date preset filter"
+                value={datePreset}
+                onChange={(event) => {
+                  const nextPreset = event.target.value as DatePreset;
+                  setDatePreset(nextPreset);
+                  window.dispatchEvent(
+                    new CustomEvent<DatePreset>("dashboard-date-change", {
+                      detail: nextPreset,
+                    })
+                  );
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none"
+              >
+                {(Object.keys(DATE_PRESET_LABELS) as DatePreset[]).map((key) => (
+                  <option key={key} value={key}>
+                    {DATE_PRESET_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+
+              {datePreset === "custom" && (
+                <div className="flex items-center gap-2">
+                  <input
+                    aria-label="Custom filter start date"
+                    type="date"
+                    value={customRange.from}
+                    max={customRange.to || undefined}
+                    onChange={(event) =>
+                      setCustomRange({
+                        ...customRange,
+                        from: event.target.value,
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                  />
+                  <span className="text-xs text-slate-400">to</span>
+                  <input
+                    aria-label="Custom filter end date"
+                    type="date"
+                    value={customRange.to}
+                    min={customRange.from || undefined}
+                    onChange={(event) =>
+                      setCustomRange({
+                        ...customRange,
+                        to: event.target.value,
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700"
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Page Body */}
