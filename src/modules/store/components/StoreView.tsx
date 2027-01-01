@@ -8,7 +8,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, Download, Filter, Printer, Search, X } from "lucide-react";
@@ -66,6 +65,67 @@ async function submitStoreGRNForm(
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none";
 const GRN_TYPE_OPTIONS = ["Routine", "Services", "Asset", "Advanc Adj"] as const;
+const PDF_DEMAND_REGISTER_HEADERS = [
+  "S/No",
+  "Request Date",
+  "Demand Form #",
+  "Approval",
+  "Location / Department",
+  "Requested By",
+  "Item",
+  "Qty",
+  "Unit",
+  "Estimated Cost",
+  "Budget Head",
+  "Available Budget",
+  "Budget Type",
+];
+
+interface PdfDemandRegisterRow {
+  serialNumber: number;
+  requestDate: string | null;
+  demandFormNumber: string;
+  approval: string;
+  locationDepartment: string;
+  requestedBy: string;
+  item: string;
+  quantity: number | null;
+  unit: string;
+  estimatedCost: number | null;
+  budgetHead: string;
+  availableBudget: string;
+  budgetType: string;
+}
+
+function buildPdfDemandRegisterRows(
+  requests: StoreRequest[]
+): PdfDemandRegisterRow[] {
+  const rows: PdfDemandRegisterRow[] = [];
+  for (const request of requests) {
+    const itemLines = request.items.length > 0 ? request.items : [null];
+    for (const line of itemLines) {
+      rows.push({
+        serialNumber: rows.length + 1,
+        requestDate: request.requestDate || null,
+        demandFormNumber: request.sourceRequestNumber ?? "",
+        approval: `${request.approvalProgress}/5`,
+        locationDepartment:
+          request.locationDepartment ?? request.departmentName ?? "",
+        requestedBy: request.requestedBy,
+        item: line
+          ? `${line.itemName}${line.description ? ` — ${line.description}` : ""}`
+          : "",
+        quantity: line?.quantity ?? null,
+        unit: line?.unit ?? "",
+        estimatedCost: line?.estimatedCost ?? null,
+        budgetHead: line?.budgetHead ?? "",
+        availableBudget: line?.availableBudget ?? "",
+        budgetType: line?.budgetType ?? "",
+      });
+    }
+  }
+  return rows;
+}
 
 const PR_FILTER_KEYS = [
   "prDepartment",
@@ -737,157 +797,6 @@ function formatMoney(value: number): string {
   return `PKR ${value.toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
 }
 
-function renderPdfDemandPrint(item: StoreRequest) {
-  const generatedAt = new Intl.DateTimeFormat("en-PK", {
-    timeZone: "Asia/Karachi",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date());
-
-  return (
-    <article className="store-demand-print-document" key={item.id}>
-      <header className="store-demand-form-header">
-        <Image
-          src="/riphah-logo.png"
-          alt=""
-          width={56}
-          height={56}
-          loading="eager"
-        />
-        <div>
-          <h1>Riphah International University</h1>
-          <p>IIMCT, Rawalpindi</p>
-          <h2>Procurement Demand Request Form</h2>
-        </div>
-        <div className="store-demand-form-reference">
-          <strong>{item.referenceNo}</strong>
-          <span>Official Document</span>
-        </div>
-      </header>
-
-      <section className="store-demand-form-section">
-        <h3>1. Request Information</h3>
-        <table className="store-demand-info-table">
-          <tbody>
-            <tr>
-              <th>Request ID</th>
-              <td>{item.sourceRequestNumber || "—"}</td>
-              <th>Initiated By</th>
-              <td>{item.requestedBy || "—"}</td>
-            </tr>
-            <tr>
-              <th>Request Date</th>
-              <td>{item.requestDate ? formatDatePK(item.requestDate) : "—"}</td>
-              <th>Designation</th>
-              <td>{item.designation || "—"}</td>
-            </tr>
-            <tr>
-              <th>Delivery/Service Date</th>
-              <td>
-                {item.deliveryServiceDate
-                  ? formatDatePK(item.deliveryServiceDate)
-                  : "—"}
-              </td>
-              <th>Location/Department</th>
-              <td>{item.locationDepartment || item.departmentName || "—"}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section className="store-demand-form-section">
-        <h3>2. Item Details</h3>
-        <table className="store-demand-item-table">
-          <thead>
-            <tr>
-              <th>Sr</th>
-              <th>Item Description</th>
-              <th>Qty</th>
-              <th>Unit</th>
-              <th>Est. Cost</th>
-              <th>Budget Head</th>
-              <th>Available Budget</th>
-              <th>Budget Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.items.length > 0 ? (
-              item.items.map((line, index) => (
-                <tr key={line.id}>
-                  <td>{index + 1}</td>
-                  <td>
-                    {line.itemName}
-                    {line.description ? ` — ${line.description}` : ""}
-                  </td>
-                  <td>{line.quantity}</td>
-                  <td>{line.unit || "—"}</td>
-                  <td>
-                    {line.estimatedCost === null
-                      ? "—"
-                      : formatMoney(line.estimatedCost).replace("PKR ", "")}
-                  </td>
-                  <td>{line.budgetHead || "—"}</td>
-                  <td>{line.availableBudget || "—"}</td>
-                  <td>{line.budgetType || "—"}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={8}>No item details recorded.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="store-demand-form-section">
-        <h3>3. End User Remarks</h3>
-        <p className="store-demand-remarks">{item.remarks || "—"}</p>
-      </section>
-
-      <section className="store-demand-form-section">
-        <h3>4. Approval History</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Approver Name / Role</th>
-              <th>Status</th>
-              <th>Date &amp; Time</th>
-              <th>Approval Remarks</th>
-              <th>Update Remarks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.approvalHistory.length > 0 ? (
-              item.approvalHistory.map((entry, index) => (
-                <tr key={`${item.id}:approval:${index}`}>
-                  <td>
-                    <strong>{entry.approverName || "—"}</strong>
-                    {entry.approverRole && <small>{entry.approverRole}</small>}
-                  </td>
-                  <td>{entry.status || "—"}</td>
-                  <td>{entry.dateTime || "—"}</td>
-                  <td>{entry.approvalRemarks || "—"}</td>
-                  <td>{entry.updateRemarks || "—"}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={5}>No approval history recorded.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
-
-      <footer className="store-demand-form-footer">
-        Riphah International University — IIMCT
-        <span>Generated on {generatedAt}</span>
-      </footer>
-    </article>
-  );
-}
-
 export function StoreView({ data, today }: { data: StoreData; today: string }) {
   const {
     user,
@@ -1114,6 +1023,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       item.locationDepartment?.toLowerCase().includes(requestsQ) ||
       item.items.some((line) => line.itemName.toLowerCase().includes(requestsQ)))
   );
+  const pdfDemandRegisterRows = buildPdfDemandRegisterRows(visiblePdfRequests);
   const visibleManualRequests = manualRequests.filter((item) =>
     matchesDateRange(item.requestDate) &&
     (!requestsQ ||
@@ -1309,6 +1219,23 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
   }
 
   function exportPdfDemands() {
+    const registerRows: StoreExportCell[][] = pdfDemandRegisterRows.map(
+      (row) => [
+        row.serialNumber,
+        row.requestDate,
+        row.demandFormNumber,
+        row.approval,
+        row.locationDepartment,
+        row.requestedBy,
+        row.item,
+        row.quantity,
+        row.unit,
+        row.estimatedCost,
+        row.budgetHead,
+        row.availableBudget,
+        row.budgetType,
+      ]
+    );
     const requestRows: StoreExportCell[][] = visiblePdfRequests.map((item) => [
       item.referenceNo,
       item.sourceRequestNumber,
@@ -1355,6 +1282,25 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
     downloadWorkbook(
       `store-pdf-demands-${today}.xlsx`,
       buildStoreWorkbook([
+        {
+          sheetName: "PDF Demands",
+          title: "Administration Department Dashboard | Riphah International University",
+          headers: PDF_DEMAND_REGISTER_HEADERS,
+          rows: registerRows,
+          dateColumns: [1],
+          amountColumns: [9],
+          columnWidthOverrides: {
+            0: 5,
+            1: 10,
+            3: 8,
+            6: 32,
+            7: 6,
+            8: 7,
+            9: 12,
+          },
+          fitToPage: true,
+          wrapText: true,
+        },
         {
           sheetName: "Requests",
           title: "PDF Demand Requests",
@@ -1695,11 +1641,51 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       )}
       {tab === "requests" && printMode === "pdf" && (
         <section className="store-register-print-target store-demand-print-target store-demand-pdf-print">
-          {visiblePdfRequests.length > 0 ? (
-            visiblePdfRequests.map(renderPdfDemandPrint)
-          ) : (
-            <p>No PDF demands match the active filters.</p>
-          )}
+          <h1 className="store-demand-pdf-register-title">
+            Administration Department Dashboard | Riphah International University
+          </h1>
+          <table className="store-demand-pdf-register-table">
+            <thead>
+              <tr>
+                {PDF_DEMAND_REGISTER_HEADERS.map((header) => (
+                  <th key={header}>{header}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {pdfDemandRegisterRows.length > 0 ? (
+                pdfDemandRegisterRows.map((row) => (
+                  <tr key={row.serialNumber}>
+                    <td>{row.serialNumber}</td>
+                    <td>
+                      {row.requestDate ? formatDatePK(row.requestDate) : ""}
+                    </td>
+                    <td>{row.demandFormNumber}</td>
+                    <td>{row.approval}</td>
+                    <td>{row.locationDepartment}</td>
+                    <td>{row.requestedBy}</td>
+                    <td>{row.item}</td>
+                    <td>{row.quantity ?? ""}</td>
+                    <td>{row.unit}</td>
+                    <td>
+                      {row.estimatedCost === null
+                        ? ""
+                        : row.estimatedCost.toFixed(2)}
+                    </td>
+                    <td>{row.budgetHead}</td>
+                    <td>{row.availableBudget}</td>
+                    <td>{row.budgetType}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={PDF_DEMAND_REGISTER_HEADERS.length}>
+                    No PDF demands match the active filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </section>
       )}
       {tab === "requests" && printMode === "manual" && (

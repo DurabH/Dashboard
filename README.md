@@ -98,6 +98,7 @@ Employee: **Shakeel Ahmed**
 - Demand PDF upload, layout-aware text extraction, editable review with required approval selection, re-extraction, and draft cancellation
 - Cancel active uploads or unconfirmed demand drafts while retaining uploaded originals for audit
 - Private original PDFs viewable in the dashboard by the uploader, Manager, Deputy Manager, and Developer/owner
+- Compact landscape PDF-demand print and Excel register with one row per item; the Item column is expanded, key numeric/date columns are compact, and Physical Issue Status is not included. The Excel workbook retains separate Requests, Items, and Approval History detail sheets.
 - Purchase Requisitions (PR)
 - Goods Received Notes (GRN)
 - Partial delivery status
