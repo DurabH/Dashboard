@@ -1642,7 +1642,7 @@ const DESCRIPTION_OPTIONS: readonly string[] = [
       {tab === "requests" && printMode === "pdf" && (
         <section className="store-register-print-target store-demand-print-target store-demand-pdf-print">
           <h1 className="store-demand-pdf-register-title">
-            Administration Department Dashboard | Riphah International University
+            FMSD | Riphah International University
           </h1>
           <table className="store-demand-pdf-register-table">
             <thead>
