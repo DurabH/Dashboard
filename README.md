@@ -93,7 +93,7 @@ Employee: **Ehsan ul Haq Qureshi**
 
 Employee: **Shakeel Ahmed**
 
-- Inventory item and reorder-level tracking
+- Inventory item and reorder-level tracking in the database (`store_inventory_items`) via the inventory-item creation action; inventory/stock screens are not exposed in the UI
 - Department item requests
 - Demand PDF upload, layout-aware text extraction, editable review with required approval selection, re-extraction, and draft cancellation
 - Cancel active uploads or unconfirmed demand drafts while retaining uploaded originals for audit
@@ -101,20 +101,16 @@ Employee: **Shakeel Ahmed**
 - Purchase Requisitions (PR)
 - Goods Received Notes (GRN)
 - Partial delivery status
-- Stock receipt transactions
-- Stock issue transactions
-- Insufficient-stock protection
-- Low-stock display
+- Stock receipt support via the `receive_store_grn` PostgreSQL function (no action/UI yet)
+- Stock issue support via the `issue_store_items` function and the issue server action (no UI screen)
+- Insufficient-stock rejection in the `issue_store_items` function (no UI screen)
 - PR, GRN, and issue reference numbers
 - Department and cost-center information
 - Date presets and search filtering
 
-Confirming a demand PDF creates a department request only; it does not change inventory or the PR/GRN registers.
+Confirming a demand PDF creates a department request only; it does not change inventory or the PR/GRN registers. Database-level stock primitives exist (inventory items, `receive_store_grn`, `issue_store_items`), but the inventory and stock screens are hidden in the Store UI; the full stock workflow is not implemented.
 
-Store stock-receipt and stock-issue operations use atomic PostgreSQL functions:
-
-- `receive_store_grn`
-- `issue_store_items`
+Store stock operations use atomic PostgreSQL functions: `receive_store_grn` (receipt) and `issue_store_items` (issue; the issue path also has a server action, `createStoreIssueAction`).
 
 ### Dispatch and Mail
 
@@ -233,6 +229,11 @@ supabase/migrations/
   0015_dispatch_outgoing_receipt.sql
   0016_store_demand_documents.sql
   0017_store_demand_import_cancellation.sql
+  0018_store_department_options.sql
+  0019_store_pr_reference_values.sql
+  0020_store_request_item_enrichment.sql
+  0021_store_request_item_code.sql
+  0022_store_demand_approval_history.sql
 ```
 
 Migration rules:
@@ -292,7 +293,7 @@ The service-role key must only be used in validated server-side administrative o
 ## Database setup
 
 Run unapplied migrations in the Supabase SQL Editor, in numeric order. The current
-Dispatch requires migrations `0011` through `0015` after the earlier migrations. Store demand PDF intake requires `0016_store_demand_documents.sql`; cancellation controls additionally require `0017_store_demand_import_cancellation.sql`.
+Dispatch requires migrations `0011` through `0015` after the earlier migrations. Store demand PDF intake requires `0016_store_demand_documents.sql`; cancellation controls additionally require `0017_store_demand_import_cancellation.sql`. Store department options (`0018`), PR/GRN reference values (`0019`), store request item enrichment and Cod columns (`0020`, `0021`), and demand approval history (`0022`) are also present in the repository and applied in Supabase.
 
 The first four migrations are implemented as foundational database steps. Confirm application status in [Documentation.md](./Documentation.md) before making assumptions about live Supabase deployment.
 
@@ -403,7 +404,7 @@ Manager and Deputy Manager export requirements include:
 - A custom date range from a selected start date to a selected end date
 - PDF downloads for employee-module records
 
-Export functionality is not currently implemented. Management module reporting is planned after the remaining operational modules are built.
+Store register Excel downloads, print layouts, and per-employee PDF reports for implemented modules exist; complete Manager/Deputy Manager filtered exports and management-wide reporting are planned after the remaining operational modules are built.
 
 ## Current status
 
@@ -420,6 +421,7 @@ Export functionality is not currently implemented. Management module reporting i
 - Store and inventory module
 - Store migration `0006_store.sql` run successfully in Supabase
 - Store demand PDF intake is configured; migrations `0016_store_demand_documents.sql` and `0017_store_demand_import_cancellation.sql` are applied by the owner; full workflow smoke testing remains pending
+- Store request item fields (description, rate, amount, department quantities, Cod) and demand approval history storage (migrations 0020–0022, applied)
 - TypeScript, targeted ESLint, and production build validation
 
 ### Pending operational setup
@@ -432,7 +434,6 @@ Export functionality is not currently implemented. Management module reporting i
 
 ### Not implemented yet
 
-- Dispatch
 - Finance
 - Technical
 - Management overview charts
@@ -516,6 +517,7 @@ The free Supabase, Cloudinary, or hosting tiers are suitable for development but
 
 - This is a development dashboard unless deployed with production credentials and tested backups.
 - Demand PDF intake and cancellation controls are implemented; migrations `0016_store_demand_documents.sql` and `0017_store_demand_import_cancellation.sql` have been applied by the owner. Cloudinary delivery and end-to-end workflow smoke tests remain pending.
+- Migrations 0018–0022 are applied in Supabase.
 - Direct SAP integration is out of scope.
 - Not every planned operational module is currently available.
 - Formal approval stages for Store and some work processes remain open.
